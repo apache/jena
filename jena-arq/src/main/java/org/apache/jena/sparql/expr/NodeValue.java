@@ -432,6 +432,7 @@ public abstract class NodeValue extends ExprNode
 
     /** Compare by value (and only value) if possible.
      *  Supports &lt;, &lt;=, &gt;, &gt;= but not = nor != (which are sameValueAs and notSameValueAs)
+     *  A numeric comparison involving NaN throws; the operators use {@link #compareForOperator}, which makes them false.
      * @param nv1
      * @param nv2
      * @return Expr.CMP_LESS(-1), Expr.CMP_EQUAL(0) or Expr.CMP_GREATER(+1)
@@ -444,6 +445,23 @@ public abstract class NodeValue extends ExprNode
             throw new ExprNotComparableException(null);
         return x;
     }
+
+    /**
+     * Compare by value for the operators &lt;, &lt;=, &gt;, &gt;=.
+     * As {@link #compare}, except that a numeric comparison involving NaN returns
+     * Expr.CMP_UNEQUAL, so that each of the operators is false.
+     * XPath defines every ordering comparison involving NaN as false.
+     * @param nv1
+     * @param nv2
+     * @return Expr.CMP_LESS(-1), Expr.CMP_EQUAL(0), Expr.CMP_GREATER(+1) or Expr.CMP_UNEQUAL(-9)
+     * @throws ExprNotComparableException for Expr.CMP_INDETERMINATE(+2)
+     */
+    public static int compareForOperator(NodeValue nv1, NodeValue nv2) {
+        if ( NVCompare.isNaNComparison(nv1, nv2) )
+            return Expr.CMP_UNEQUAL;
+        return compare(nv1, nv2);
+    }
+
     /**
      * Compare by value if possible else compare by kind/type/lexical form
      * Only use when you want an ordering regardless of form of NodeValue,

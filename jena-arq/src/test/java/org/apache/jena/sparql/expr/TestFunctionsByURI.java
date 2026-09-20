@@ -58,6 +58,8 @@ public class TestFunctionsByURI
     @Test public void sparql_function_uri_1()  { test("sparql:unary-minus(123)",                    "-123"); }
     @Test public void sparql_function_uri_2()  { test("sparql:subtract(12, sparql:multiply(5,2))",  "2"); }
     @Test public void sparql_function_uri_3()  { test("sparql:not(123)",   "false"); }          // EBV - effective boolean value
+    // GH-4235: an ordering comparison involving NaN is false.
+    @Test public void sparql_function_uri_4()  { test("sparql:less-than('NaN'^^xsd:double, 1e0)", "false"); }
     // --------
 
     private static PrefixMapping pmap = ARQConstants.getGlobalPrefixMap();

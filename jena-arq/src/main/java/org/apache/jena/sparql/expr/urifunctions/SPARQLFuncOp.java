@@ -152,22 +152,22 @@ public class SPARQLFuncOp {
     }
 
     public static NodeValue sparql_greaterThan(NodeValue nv1, NodeValue nv2) {
-        int r = NodeValue.compare(nv1, nv2);
+        int r = NodeValue.compareForOperator(nv1, nv2);
         return NodeValue.booleanReturn(r == Expr.CMP_GREATER);
     }
 
     public static NodeValue sparql_lessThan(NodeValue nv1, NodeValue nv2) {
-        int r = NodeValue.compare(nv1, nv2);
+        int r = NodeValue.compareForOperator(nv1, nv2);
         return NodeValue.booleanReturn(r == Expr.CMP_LESS);
     }
 
     public static NodeValue sparql_greaterThanOrEqual(NodeValue nv1, NodeValue nv2) {
-        int r = NodeValue.compare(nv1, nv2);
+        int r = NodeValue.compareForOperator(nv1, nv2);
         return NodeValue.booleanReturn(r == Expr.CMP_GREATER || r == Expr.CMP_EQUAL);
     }
 
     public static NodeValue sparql_lessThanOrEqual(NodeValue nv1, NodeValue nv2) {
-        int r = NodeValue.compare(nv1, nv2);
+        int r = NodeValue.compareForOperator(nv1, nv2);
         return NodeValue.booleanReturn(r == Expr.CMP_LESS || r == Expr.CMP_EQUAL);
     }
 
