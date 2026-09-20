@@ -89,17 +89,21 @@ public class TestCastXSD {
     @Test public void cast_to_boolean_03()  { testCast      ("xsd:boolean('0'^^xsd:float)",         "false"); }
     @Test public void cast_to_boolean_04()  { testCast      ("xsd:boolean(0.0e0)",                  "false"); }
     @Test public void cast_to_boolean_05()  { testCast      ("xsd:boolean(-0.0e0)",                 "false"); }
+
     @Test public void cast_to_boolean_06()  { testCast      ("xsd:boolean('NaN'^^xsd:float)",       "false"); }
+    @Test public void cast_to_boolean_07()  { testCast      ("xsd:boolean('NaN'^^xsd:double)",      "false"); }
+    @Test public void cast_to_boolean_08()  { testCast      ("xsd:boolean('INF'^^xsd:double)",      "true"); }
+    @Test public void cast_to_boolean_09()  { testCast      ("xsd:boolean('-INF'^^xsd:float)",      "true"); }
 
-    @Test public void cast_to_boolean_07()  { testCast      ("xsd:boolean(1.0)",                    "true"); }
-    @Test public void cast_to_boolean_08()  { testCast      ("xsd:boolean(0.0)",                    "false"); }
-    @Test public void cast_to_boolean_09()  { testCast      ("xsd:boolean(-1.00)",                  "true"); }
-    @Test public void cast_to_boolean_10()  { testCast      ("xsd:boolean(0)",                      "false"); }
+    @Test public void cast_to_boolean_10()  { testCast      ("xsd:boolean(1.0)",                    "true"); }
+    @Test public void cast_to_boolean_11()  { testCast      ("xsd:boolean(0.0)",                    "false"); }
+    @Test public void cast_to_boolean_12()  { testCast      ("xsd:boolean(-1.00)",                  "true"); }
+    @Test public void cast_to_boolean_13()  { testCast      ("xsd:boolean(0)",                      "false"); }
 
-    @Test public void cast_to_boolean_11()  { testCast      ("xsd:boolean('1')",                    "true"); }
-    @Test public void cast_to_boolean_12()  { testCast      ("xsd:boolean('true')",                 "true"); }
-    @Test public void cast_to_boolean_13()  { testCast      ("xsd:boolean('0')",                    "false"); }
-    @Test public void cast_to_boolean_14()  { testCast      ("xsd:boolean('false')",                "false"); }
+    @Test public void cast_to_boolean_14()  { testCast      ("xsd:boolean('1')",                    "true"); }
+    @Test public void cast_to_boolean_15()  { testCast      ("xsd:boolean('true')",                 "true"); }
+    @Test public void cast_to_boolean_16()  { testCast      ("xsd:boolean('0')",                    "false"); }
+    @Test public void cast_to_boolean_17()  { testCast      ("xsd:boolean('false')",                "false"); }
 
     @Test public void cast_from_string_01() { testCast      ("xsd:integer('+1'^^xsd:string)",           "'+1'^^xsd:integer"); }
     @Test public void cast_from_string_02() { testNoCast    ("xsd:integer('a'^^xsd:string)"); }
