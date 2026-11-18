@@ -21,8 +21,12 @@
 
 package org.apache.jena.sparql.syntax;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
@@ -30,6 +34,7 @@ import org.apache.jena.atlas.lib.StrUtils;
 import org.apache.jena.atlas.logging.LogCtl;
 import org.apache.jena.query.QueryFactory;
 import org.apache.jena.query.QueryParseException;
+import org.apache.jena.query.Syntax;
 import static org.apache.jena.query.Syntax.*;
 import org.apache.jena.sparql.lang.QueryParserBase;
 import org.apache.jena.update.UpdateFactory;
@@ -219,5 +224,56 @@ public class TestQueryParser {
     // and in SPARQL in the same way.
     private static void testParseIRIs(String string) {
         silent(()->QueryFactory.create("SELECT * { "+string+" a <http://example/TYPE> }"));
+    }
+
+    // GH-4484: The line/column of a QueryParseException must match the
+    // position reported in the exception message, i.e. the position of the
+    // offending token, not that of the last successfully parsed token.
+    // The error token ("}") is deliberately on a different line from the
+    // last good token ("?p" / "<x:p>").
+
+    private static final String badQuery  = """
+            SELECT * WHERE {
+              ?s ?p
+            }""";
+    private static final String badUpdate = """
+            INSERT DATA {
+              <x:s> <x:p>
+            }""";
+
+    @Test public void parse_error_position_query_sparql10() { testQueryErrorPosition(syntaxSPARQL_10); }
+    @Test public void parse_error_position_query_sparql11() { testQueryErrorPosition(syntaxSPARQL_11); }
+    @Test public void parse_error_position_query_sparql12() { testQueryErrorPosition(syntaxSPARQL_12); }
+    @Test public void parse_error_position_query_arq()      { testQueryErrorPosition(syntaxARQ); }
+
+    @Test public void parse_error_position_update_sparql11() { testUpdateErrorPosition(syntaxSPARQL_11); }
+    @Test public void parse_error_position_update_sparql12() { testUpdateErrorPosition(syntaxSPARQL_12); }
+    @Test public void parse_error_position_update_arq()      { testUpdateErrorPosition(syntaxARQ); }
+
+    private static void testQueryErrorPosition(Syntax syntax) {
+        QueryParseException ex = assertThrows(QueryParseException.class,
+                                              ()->silent(()->QueryFactory.create(badQuery, syntax)));
+        checkErrorPosition(ex, 3, 1);
+    }
+
+    private static void testUpdateErrorPosition(Syntax syntax) {
+        QueryParseException ex = assertThrows(QueryParseException.class,
+                                              ()->silent(()->UpdateFactory.create(badUpdate, syntax)));
+        checkErrorPosition(ex, 3, 1);
+    }
+
+    private static final Pattern positionInMessage = Pattern.compile("line (\\d+), column (\\d+)");
+
+    private static void checkErrorPosition(QueryParseException ex, int expectedLine, int expectedColumn) {
+        Matcher m = positionInMessage.matcher(ex.getMessage());
+        assertTrue(m.find(), ()->"No position in message: "+ex.getMessage());
+        int msgLine = Integer.parseInt(m.group(1));
+        int msgColumn = Integer.parseInt(m.group(2));
+        // Consistent with the message.
+        assertEquals(msgLine, ex.getLine(), "Line differs from message");
+        assertEquals(msgColumn, ex.getColumn(), "Column differs from message");
+        // And at the expected place.
+        assertEquals(expectedLine, ex.getLine(), "Line");
+        assertEquals(expectedColumn, ex.getColumn(), "Column");
     }
 }
