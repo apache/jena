@@ -27,6 +27,7 @@ import org.junit.platform.suite.api.SelectClasses;
 import org.junit.platform.suite.api.Suite;
 
 import org.apache.jena.sparql.expr.nodevalue.TestNodeValueSortKey;
+import org.apache.jena.sparql.expr.nodevalue.TestXSDFuncOp2;
 
 @Suite
 @SelectClasses({
@@ -54,6 +55,7 @@ import org.apache.jena.sparql.expr.nodevalue.TestNodeValueSortKey;
     , TestSortOrdering.class
     , TestRegex.class
     , TestXSDFuncOp.class
+    , TestXSDFuncOp2.class
     , TestExprLib.class
     , TestExprTransform.class
     , TestCustomAggregates.class

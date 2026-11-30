@@ -22,6 +22,7 @@
 package org.apache.jena.sparql.expr.nodevalue;
 
 import static javax.xml.datatype.DatatypeConstants.*;
+import static org.apache.jena.riot.system.RiotChars.isDigit;
 import static org.apache.jena.sparql.expr.nodevalue.NumericType.OP_DECIMAL;
 import static org.apache.jena.sparql.expr.nodevalue.NumericType.OP_DOUBLE;
 import static org.apache.jena.sparql.expr.nodevalue.NumericType.OP_FLOAT;
@@ -637,32 +638,140 @@ public class XSDFuncOp
         return NodeValue.makeInteger(len);
     }
 
+    // REPLACE : fn:replace
+
+    public static NodeValue strReplace(NodeValue nvStr, NodeValue nvPattern, NodeValue nvReplacement) {
+        return strReplace(nvStr, nvPattern, nvReplacement, null);
+    }
+
     public static NodeValue strReplace(NodeValue nvStr, NodeValue nvPattern, NodeValue nvReplacement, NodeValue nvFlags) {
         String pat = NodeValueOps.checkAndGetStringLiteral("replace", nvPattern).getLiteralLexicalForm();
         String flagsStr = null;
         if ( nvFlags != null )
             flagsStr = NodeValueOps.checkAndGetStringLiteral("replace", nvFlags).getLiteralLexicalForm();
-        return strReplace(nvStr, RegexEngine.makePattern("replace", pat, flagsStr), nvReplacement);
+        return strReplace(nvStr, RegexEngine.makePattern("replace", pat, flagsStr), nvReplacement, flagsStr);
     }
 
     public static NodeValue strReplace(NodeValue nvStr, Pattern pattern, NodeValue nvReplacement) {
-        String n = NodeValueOps.checkAndGetStringLiteral("replace", nvStr).getLiteralLexicalForm();
-        String rep = NodeValueOps.checkAndGetStringLiteral("replace", nvReplacement).getLiteralLexicalForm();
-        String x = replaceAll(pattern.matcher(RegexEngine.timeBounded(n)), rep);
-        if ( x == null )
-            // No replacement.
-            return nvStr;
-        if ( x.equals(n) )
-            // No change - return original.
-            return nvStr;
-        return calcReturn(x, nvStr.asNode());
+        return strReplace(nvStr, pattern, nvReplacement, null);
     }
 
-    // Jena's replaceAll and xsd:func-replace differ in the handling of matching
-    // an empty string.
-    // Java:  ("", ".*", "x") --> "x" and ("notEmpty", ".*", "x") --> "xx"
-    // F&O: [err:FORX0003] (in F&O, a global error; SPARQL does not have global execution errors)
-    // http://www.w3.org/TR/xpath-functions/#func-replace
+    public static NodeValue strReplace(NodeValue nvStr, Pattern pattern, NodeValue nvReplacement, String flagsStr) {
+        String str = NodeValueOps.checkAndGetStringLiteral("replace", nvStr).getLiteralLexicalForm();
+        String rep = NodeValueOps.checkAndGetStringLiteral("replace", nvReplacement).getLiteralLexicalForm();
+        String answer = strReplace(str, pattern, rep, flagsStr);
+        if ( answer == null )
+            return nvStr;
+        if ( answer.equals(str) )
+            // No change - return original.
+            return nvStr;
+        return calcReturn(answer, nvStr.asNode());
+    }
+
+    // fn:replace, arguments extracted from NodeValues.
+    private static String strReplace(String string, Pattern pattern, String replacement, String flagsStr) {
+        Matcher matcher = pattern.matcher(RegexEngine.timeBounded(string));
+        if ( flagsStr != null && flagsStr.contains("q") )
+            replacement = Matcher.quoteReplacement(replacement);
+        int MaxGroup = matcher.groupCount();
+        replacement = prepareReplacementString(replacement, MaxGroup);
+        String x = replaceAll(matcher, replacement);
+        if ( x == null )
+            // No replacement.
+            return null;
+        if ( x.equals(string) )
+            // No change - return original.
+            return string;
+        return x;
+    }
+
+    //*8 String to use of a group index is out of range. */
+    private final static String replacementOutOfRange = "";
+
+    /**
+     * Prepare a replacement string for {@link java.util.regex.Matcher}
+     * to implement the requirements of "XPath/XQuery Functions and Operators"
+     * {@code fn:replace}. References out of range do not cause an exception
+     * but are replaced by {@code outOfRange}, which is the empty string
+     * in {@code fn:replace}.
+     * <p>
+     * A replacement marker is {@code '$'} followed by a digit.
+     * It is out of range when the digit is greater than {@code fromIndex}
+     * (the number of groups used by the {@link Matcher}).
+     *
+     * A marker preceded by a backslash is escaped - it is a literal
+     * {@code '$'} and is passed through unchanged.
+     * <p>
+     * {@code Matcher} only covers single-digit replacement group number.
+     *
+     * @throws ExprEvalException
+     *     if {@code '$'} is not followed by a digit, or a backslash is not followed
+     *     by {@code '$'} or {@code '\\'}, including either at the end of the string.
+     */
+    /*package*/ static String prepareReplacementString(String string, int fromIndex) {
+        if ( string == null )
+            return null;
+        if ( string.indexOf('$') < 0 && string.indexOf('\\') < 0 )
+            // No replacement markers: nothing to rewrite.
+            return string;
+        int N = string.length();
+        StringBuilder sb = new StringBuilder(N + replacementOutOfRange.length());
+        int i = 0;
+        while (i < N) {
+            char ch = string.charAt(i);
+            if ( ch == '\\' ) {
+                // Escape: only '$' and '\' may follow a backslash.
+                if ( i + 1 >= N )
+                    throw new ExprEvalException("Replacement string ends with a backslash: '" + string + "'");
+                char chEscaped = string.charAt(i + 1);
+                if ( chEscaped != '$' && chEscaped != '\\' )
+                    throw new ExprEvalException("Backslash must be followed by '$' or '\\': '" + string + "'");
+                // Copy the escape unchanged
+                sb.append(ch).append(chEscaped);
+                i = i + 2;
+                continue;
+            }
+            if ( ch == '$' ) {
+                // Replacement marker: a digit must follow.
+                if ( i + 1 >= N )
+                    throw new ExprEvalException("Replacement string ends with '$': '" + string + "'");
+                char digit = string.charAt(i + 1);
+                if ( !isDigit(digit) )
+                    throw new ExprEvalException("'$' must be followed by a digit: '" + string + "'");
+                int groupNumber = digit - '0';
+                if ( groupNumber > fromIndex )
+                    sb.append(replacementOutOfRange);
+                else
+                    // In range: pass the marker through for Matcher to process.
+                    sb.append(ch).append(digit);
+                i = i + 2;
+                continue;
+            }
+            sb.append(ch);
+            i++;
+        }
+        return sb.toString();
+    }
+
+    // Java String.appendReplacement and F&O fn:replace behave differently in the following ways:
+    // * empty matches
+    //     Java: ("", ".*", "x") --> "x" and ("notEmpty", ".*", "x") --> "xx"
+    //     fn:replace
+    //     This is changed in version F&O 4.0. Java and fn:replace align.
+    // * Out-of-range group index
+    //     Java: IllegalArgumentException
+    //     fn;replace: replace with empty string.
+    //     See prepareReplacementString()
+    // * Escapes
+    //     Java: Any escape is the literal character
+    //     fn;replace: Only \\ and \$ are allowed. Anything else, like \n or \a, is error.
+    // *
+
+    // "If the q flag is present, the replacement string is used as is."
+    //   Need Matcher.quoteReplacement(s)
+
+    // fn:replace
+    // https://www.w3.org/TR/xpath-functions-31/#func-replace
 
     private static String replaceAll(Matcher matcher, String replacement) {
         StringBuilder sb = null;
@@ -671,7 +780,7 @@ public class XSDFuncOp
                 if ( sb == null )
                     sb = new StringBuilder();
                 else {
-                    // Do one match of zerolength string otherwise filter out.
+                    // Do one match of zero length string otherwise filter out.
                     if (matcher.start() == matcher.end() )
                         continue;
                 }
@@ -688,10 +797,6 @@ public class XSDFuncOp
         } catch (IndexOutOfBoundsException ex) {
             throw new ExprEvalException("IndexOutOfBounds", ex);
         }
-    }
-
-    public static NodeValue strReplace(NodeValue nvStr, NodeValue nvPattern, NodeValue nvReplacement) {
-        return strReplace(nvStr, nvPattern, nvReplacement, null);
     }
 
     public static NodeValue substring(NodeValue v1, NodeValue v2) {
