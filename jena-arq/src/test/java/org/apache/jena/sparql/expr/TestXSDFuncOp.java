@@ -38,6 +38,8 @@ import org.apache.jena.sparql.sse.SSE;
 import org.apache.jena.sparql.util.XSDNumUtils;
 
 public class TestXSDFuncOp {
+    // See also TestXSDFuncOp2, in the sub-package (for package-level access)
+
     private static final double accuracyExact_D = 0.0d;
     private static final float  accuracyExact_F = 0.0f;
     private static final double accuracyClose_D = 0.000001d;

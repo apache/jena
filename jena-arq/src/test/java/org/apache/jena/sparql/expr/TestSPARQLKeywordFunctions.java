@@ -401,8 +401,8 @@ public class TestSPARQLKeywordFunctions
     @Test public void replace12()       { test("REPLACE('', '(a|b)?', 'Z')", "'Z'"); }
     @Test public void replace13()       { test("REPLACE('abc'@en, 'XXX', 'Z')", "'abc'@en"); }
 
-    // Bad group
-    @Test public void replace20()       { testEvalException("REPLACE('abc', '.*', '$1')"); }
+    // Bad group - use a empty string
+    @Test public void replace20()       { test("REPLACE('abc', '.*', '$1')","''"); }
     // Bad pattern; static (parse or build time) compilation.
     @Test public void replace21()       { assertThrows(ExprException.class, ()-> ExprUtils.parse("REPLACE('abc', '^(a){-9}', 'ABC')")); }
 
@@ -415,6 +415,16 @@ public class TestSPARQLKeywordFunctions
     // Bad replacement.
     @Test public void replace33()       { testEvalException("REPLACE('abc', 'b', '$')"); }
     @Test public void replace34()       { testEvalException("REPLACE('abc', 'b', '$X')"); }
+
+    // Quote flag and replacement
+    @Test public void replace50()       { test("REPLACE('aba', 'A', '[$1]', 'iq')", "'[$1]b[$1]'"); }
+    @Test public void replace51()       { test("REPLACE('v1-2-3', '.', '-', 'q')", "'v1-2-3'"); }
+    @Test public void replace52()       { test("REPLACE('a + b = c', '+', 'plus', 'q')", "'a plus b = c'"); }
+    @Test public void replace53()       { test("REPLACE('dir/sub/file', '/', '\\\\', 'q')", "'dir\\\\sub\\\\file'"); }
+    @Test public void replace54()       { test("REPLACE('dir\\\\sub\\\\file', '\\\\\\\\', '/', 'q')", "'dir\\\\sub\\\\file'"); }
+    @Test public void replace55()       { test("REPLACE('dir/sub/file', '/', '\\\\', 'q')", "'dir\\\\sub\\\\file'"); }
+    // '\\\\\\\\' is \\. Java escape, SPARQL escape, fn:replace escape.
+    @Test public void replace55_no_quote()  { test("REPLACE('dir/sub/file', '/', '\\\\\\\\')", "'dir\\\\sub\\\\file'"); }
 
     @Test public void sameTerm_01()     { test("sameTerm(1,1)",           kwTRUE); }
     @Test public void sameTerm_02()     { test("sameTerm(1,1.0)",         kwFALSE); }
