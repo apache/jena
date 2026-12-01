@@ -23,13 +23,16 @@ package shacl;
 
 import java.util.List;
 
+import org.apache.jena.atlas.lib.IRILib;
 import org.apache.jena.atlas.logging.LogCtl;
+import org.apache.jena.base.Sys;
 import org.apache.jena.cmd.ArgDecl;
 import org.apache.jena.cmd.CmdException;
 import org.apache.jena.cmd.CmdMain;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
+import org.apache.jena.irix.IRIs;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFDataMgr;
 import org.apache.jena.riot.RiotException;
@@ -108,7 +111,7 @@ public class shacl_validate extends CmdMain {
              targetNode = getValue(argTargetNode);
 
          // For imports.
-         shapesURL = shapesfiles.getFirst();
+         shapesURL = toSourceURL(shapesfiles.getFirst());
     }
 
     @Override
@@ -148,13 +151,25 @@ public class shacl_validate extends CmdMain {
         Graph graph = GraphFactory.createDefaultGraph();
         files.forEach(fn-> {
             try {
-                RDFDataMgr.read(graph, fn);
+                String sourceURL = toSourceURL(fn);
+                RDFDataMgr.read(graph, sourceURL);
             } catch (RiotException ex) {
                 System.err.println("Error loading "+fn);
                 throw ex;
             }
         });
         return graph;
+    }
+
+    private static String toSourceURL(String filenameOrURI) {
+        String scheme = IRIs.scheme(filenameOrURI);
+        if ( scheme == null || scheme.equalsIgnoreCase("file") || (Sys.isWindows && scheme.length() == 1) )
+            // Convert spaces and other characters in file names.
+            // File handling will reverse the transformation to open
+            // the file correctly, while base URI generation and downstream
+            // URI handling receive a valid IRI.
+            return IRILib.filenameToIRI(filenameOrURI);
+        return filenameOrURI;
     }
 
     @Override

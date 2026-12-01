@@ -1,0 +1,6 @@
+PREFIX sh:  <http://www.w3.org/ns/shacl#>
+PREFIX ex:  <http://example.org/>
+
+ex:Shape a sh:NodeShape ;
+    sh:targetNode ex:subject ;
+    sh:property [ sh:path ex:value ; sh:minCount 1 ] .
