@@ -26,12 +26,14 @@ import org.junit.platform.suite.api.Suite;
 
 import jena.Test_schemagen;
 import org.apache.jena.atlas.logging.LogCtl ;
+import shacl.TestShaclValidateCmd;
 
 @Suite
 @SelectClasses({
     TestCmdLine.class
     , Test_schemagen.class
     , TestCmdExt.class
+    , TestShaclValidateCmd.class
 })
 
 public class TS_Cmd
