@@ -32,6 +32,7 @@ import org.apache.jena.query.QueryFactory;
 import org.apache.jena.query.QueryParseException;
 import static org.apache.jena.query.Syntax.*;
 import org.apache.jena.sparql.lang.QueryParserBase;
+import org.apache.jena.update.UpdateFactory;
 import org.slf4j.Logger;
 
 /**
@@ -139,6 +140,79 @@ public class TestQueryParser {
     @Test
     public void syntax_uri_space_4() {
         assertThrows(QueryParseException.class, ()->testParseIRIs("<http://example/abc >"));
+    }
+
+    // GH-4481: a comment after "(" or "[" containing a bracket must not be taken as NIL or ANON.
+    @Test public void syntax_comment_paren_in_open_paren() {
+        testParse("""
+            SELECT * { BIND(   # a (comment)
+            1 AS ?x) }
+            """);
+    }
+
+    @Test public void syntax_comment_close_paren_in_open_paren() {
+        testParse("""
+            SELECT * { BIND(   # a ) comment
+            1 AS ?x) }
+            """);
+    }
+
+    @Test public void syntax_comment_open_paren_in_open_paren() {
+        testParse("""
+            SELECT * { BIND(   # a ( comment
+            1 AS ?x) }
+            """);
+    }
+
+    @Test public void syntax_comment_bracket_in_open_bracket() {
+        testParse("""
+            SELECT * { ?s ?p [ # see [x]
+            ?q ?o ] }
+            """);
+    }
+
+    @Test public void syntax_comment_close_bracket_in_open_bracket() {
+        testParse("""
+            SELECT * { ?s ?p [ # see ]
+            ?q ?o ] }
+            """);
+    }
+
+    @Test public void syntax_comment_open_bracket_in_open_bracket() {
+        testParse("""
+            SELECT * { ?s ?p [ # see [
+            ?q ?o ] }
+            """);
+    }
+
+    // NIL and ANON with a comment still work.
+    @Test public void syntax_nil_with_comment() {
+        testParse("""
+            SELECT * { ?s ?p ( # comment (x)
+            ) }
+            """);
+    }
+
+    @Test public void syntax_anon_with_comment() {
+        testParse("""
+            SELECT * { ?s ?p [ # comment [x]
+            ] }
+            """);
+    }
+
+    @Test public void syntax_delete_data_comment() {
+        UpdateFactory.create("""
+            DELETE # DATA is gone
+            WHERE { ?s ?p ?o }
+            """, syntaxARQ);
+    }
+
+    // The comment contains "DATA {" and the keyword DATA follows on the next line.
+    @Test public void syntax_delete_data_comment_data() {
+        UpdateFactory.create("""
+            DELETE # DATA {
+            DATA {}
+            """, syntaxARQ);
     }
 
     // Test that a URI string can be used in Turtle data
