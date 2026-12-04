@@ -24,6 +24,7 @@ package org.apache.jena.sparql.util;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.StringReader;
@@ -45,6 +46,7 @@ import org.apache.jena.sparql.sse.SSE;
 import org.apache.jena.sparql.util.graph.GNode;
 import org.apache.jena.sparql.util.graph.GraphList;
 import org.apache.jena.system.G;
+import org.apache.jena.system.RDFDataException;
 import org.apache.jena.vocabulary.RDF;
 
 /** Test the graph-level RDF list support used in SPARQL */
@@ -238,6 +240,16 @@ public class TestList
 
     @Test public void testGraphListMember_03() {
         testGraphListMember(s3, SSE.parseNode("8"));
+    }
+
+    @Test public void testGraphListMember_cyclic() {
+        Graph cyclicGraph = GraphMemFactory.createDefaultGraph();
+        Node list = NodeFactory.createBlankNode();
+        cyclicGraph.add(Triple.create(list, RDF.first.asNode(), node1));
+        cyclicGraph.add(Triple.create(list, RDF.rest.asNode(), list));
+
+        assertThrows(RDFDataException.class,
+                     () -> Iter.toList(GraphList.listMember(cyclicGraph, list, Node.ANY)));
     }
 
     private static void testGraphListMember(Node s, Node...expected) {
