@@ -894,6 +894,13 @@ public class TestXSDFuncOp {
         assertEquals(r.getFloat(), Double.NEGATIVE_INFINITY);
     }
 
+    @Test public void testRoundLarge() {
+        assertEquals(1e20, XSDFuncOp.round(NodeValue.makeDouble(1e20)).getDouble(), 0d);
+        assertEquals(-1e20, XSDFuncOp.round(NodeValue.makeDouble(-1e20)).getDouble(), 0d);
+        assertEquals(1e10f, XSDFuncOp.round(NodeValue.makeFloat(1e10f)).getFloat(), 0f);
+        assertEquals(-1e10f, XSDFuncOp.round(NodeValue.makeFloat(-1e10f)).getFloat(), 0f);
+    }
+
     @Test public void testRound1() {
         NodeValue nv = NodeValue.makeDecimal(1.23);
         NodeValue r = XSDFuncOp.round(nv);

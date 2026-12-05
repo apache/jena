@@ -446,6 +446,9 @@ public class XSDFuncOp
             return d;
         if ( d == -0.0e0 )
             return d;
+        // At this magnitude all representable doubles are integral.
+        if ( Math.abs(d) >= 0x1.0p52 )
+            return d;
         // Math.round returns a java long
         long resultLong = Math.round(d);
         if ( resultLong == 0 && d < 0 )
@@ -464,13 +467,15 @@ public class XSDFuncOp
             return f;
         if ( f == -0.0e0f )
             return f;
-        // Math.round returns a java long
-        long resultLong = Math.round(f);
-        if ( resultLong == 0 && f < 0 )
+        // At this magnitude all representable floats are integral.
+        if ( Math.abs(f) >= 0x1.0p23f )
+            return f;
+        // Math.round(float) returns a java int.
+        int resultInt = Math.round(f);
+        if ( resultInt == 0 && f < 0 )
             // Return -0 for round negative to 0.
             return -0.0e0f;
-        // Math.round returns a java long, which is cast to float by the return.
-        return resultLong;
+        return resultInt;
     }
 
     // The following function 'roundXpath3' implements the definition for "fn:round" in F&O v3.
