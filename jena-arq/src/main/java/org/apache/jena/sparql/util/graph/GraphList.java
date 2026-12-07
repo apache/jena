@@ -40,6 +40,12 @@ import org.apache.jena.system.RDFDataException;
 import org.apache.jena.util.iterator.NiceIterator;
 import org.apache.jena.vocabulary.RDF;
 
+/**
+ * Legacy support for RDF collections.
+ *
+ * @deprecated Use {@link org.apache.jena.system.GList}; this class remains for source compatibility.
+ */
+@Deprecated
 // Support function for RDF collections (graph level)
 
 public class GraphList
