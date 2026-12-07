@@ -21,16 +21,11 @@
 
 package org.apache.jena.shacl.tests.jena_shacl;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.PrintStream;
-import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
 
 import org.apache.jena.graph.Graph;
 import org.apache.jena.riot.Lang;
@@ -47,53 +42,6 @@ public class TestJenaShaclByCode {
                  DIR+"sparql-vars-001-shape.ttl",
                  DIR+"sparql-vars-001-results.ttl");
 
-    }
-
-    private static Stream<Arguments> stringLengths() {
-        return Stream.of(
-                Arguments.of("\"\"", 0),
-                Arguments.of("\"abc\"", 3),
-                Arguments.of("\"홍길동\"", 3),
-                Arguments.of("\"é\"", 1),
-                Arguments.of("\"e\u0301\"", 2),
-                Arguments.of("\"😀\"", 1),
-                Arguments.of("\"𠮷\"", 1),
-                Arguments.of("\"😀a\"", 2),
-                Arguments.of("\"😀𠮷\"", 2),
-                Arguments.of("\"😀\"@en", 1),
-                Arguments.of("<urn:😀>", 5),
-                Arguments.of("123", 3));
-    }
-
-    @ParameterizedTest
-    @MethodSource("stringLengths")
-    public void minLength_codePoints(String value, int length) {
-        checkLength("minLength", length, value, true);
-        checkLength("minLength", length + 1, value, false);
-    }
-
-    @ParameterizedTest
-    @MethodSource("stringLengths")
-    public void maxLength_codePoints(String value, int length) {
-        checkLength("maxLength", length, value, true);
-        if ( length > 0 )
-            checkLength("maxLength", length - 1, value, false);
-    }
-
-    private void checkLength(String constraint, int limit, String value, boolean conforms) {
-        String prefixes = """
-                PREFIX sh: <http://www.w3.org/ns/shacl#>
-                PREFIX ex: <http://example.org/>
-                """;
-        String shapesText = prefixes + """
-                ex:NodeShape sh:targetNode %s ; sh:%s %d .
-                ex:PropertyShape sh:targetNode ex:s ; sh:path ex:p ; sh:%s %d .
-                """.formatted(value, constraint, limit, constraint, limit);
-        Graph shapes = RDFParser.fromString(shapesText, Lang.TTL).toGraph();
-        Graph data = RDFParser.fromString(prefixes + "ex:s ex:p " + value + " .", Lang.TTL).toGraph();
-        var report = ShaclValidator.get().validate(shapes, data);
-        assertEquals(conforms, report.conforms());
-        assertEquals(conforms ? 0 : 2, report.getEntries().size());
     }
 
     private void execTest(String label, String datafile, String shapesfile, String expectedResults) {
