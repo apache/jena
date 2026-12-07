@@ -32,8 +32,8 @@ public interface TripleCollector
 
     public void addTriplePath(TriplePath tPath);
 
-    // The mark is used by some TripleCollector so
-    // that triple order if nicer for RDF lists.
+    // The mark is used by some TripleCollectors so
+    // that triple order is nicer for RDF lists.
 
     // The contract with the mark is that there should be no disturbing
     // triples 0..(mark-1) before using a mark. That is, use marks in
