@@ -55,7 +55,7 @@ public class StrMaxLengthConstraint extends ConstraintTerm {
             return new ReportItem(msg, n);
         }
         String str = NodeFunctions.str(n);
-        if ( str.length() <= maxLength )
+        if ( str.codePointCount(0, str.length()) <= maxLength )
             return null;
         String msg = toString()+": String too long: "+str ;
         return new ReportItem(msg,n);

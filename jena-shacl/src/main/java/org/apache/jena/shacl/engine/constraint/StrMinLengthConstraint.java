@@ -55,7 +55,7 @@ public class StrMinLengthConstraint extends ConstraintTerm {
             return new ReportItem(msg, n);
         }
         String str = NodeFunctions.str(n);
-        if ( str.length() >= minLength )
+        if ( str.codePointCount(0, str.length()) >= minLength )
             return null;
         String msg = toString()+": String too short: "+str;
         return new ReportItem(msg, n);
