@@ -33,6 +33,7 @@ import java.util.Set;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.graph.Triple;
+import org.apache.jena.sparql.ARQConstants;
 import org.apache.jena.sparql.algebra.Op;
 import org.apache.jena.sparql.algebra.OpVars;
 import org.apache.jena.sparql.algebra.op.OpBGP;
@@ -58,6 +59,9 @@ import org.apache.jena.sparql.util.VarUtils;
  * Captures variants such as: SELECT DISTINCT ?g ?p { GRAPH ?g { ?s ?p ?o } }
  */
 public record PatternQuery(boolean distinct, List<Var> project, Node[] tuple) {
+
+    /** Union graph variable. May appear in {@link #tuple} but never in {@link #project}. */
+    static final Var unionGraph = new VarAlloc(ARQConstants.allocVarAnonMarker + "G").allocVar();
 
     /**
      * Create a PatternOp structure from the argument. Returns null on failure.
@@ -128,13 +132,12 @@ public record PatternQuery(boolean distinct, List<Var> project, Node[] tuple) {
             if (g == null || Quad.isDefaultGraph(g)) {
                 tuple = new Node[] { t.getSubject(), t.getPredicate(), t.getObject() };
             } else if (Quad.isUnionGraph(g)) {
-                VarAlloc varAlloc = new VarAlloc("G");
-                tuple = new Node[] { varAlloc.allocVar(), t.getSubject(), t.getPredicate(), t.getObject() };
+                tuple = new Node[] { unionGraph, t.getSubject(), t.getPredicate(), t.getObject() };
             } else {
                 tuple = new Node[] { g, t.getSubject(), t.getPredicate(), t.getObject() };
             }
 
-            result = new PatternQuery(distinct, projectVars, tuple); //, filter, extend, reapplyProject);
+            result = new PatternQuery(distinct, projectVars, tuple);
         }
         return result;
     }
