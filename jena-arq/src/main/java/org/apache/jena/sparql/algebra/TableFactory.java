@@ -48,6 +48,7 @@ public class TableFactory
     public static Table create(List<Var> vars)
     { return new TableN(vars) ; }
 
+    /** Creates a table from the query iterator and closes the iterator before returning. */
     public static Table create(QueryIterator queryIterator)
     {
         if ( queryIterator.isJoinIdentity() ) {
