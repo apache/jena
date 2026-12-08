@@ -79,6 +79,12 @@
       <scope>test</scope>
     </dependency>
 
+    <dependency>
+      <groupId>org.apache.commons</groupId>
+      <artifactId>commons-numbers-combinatorics</artifactId>
+      <scope>test</scope>
+    </dependency>
+
   </dependencies>
 
   <build>

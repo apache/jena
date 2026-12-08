@@ -16,7 +16,7 @@
    KIND, either express or implied.  See the License for the
    specific language governing permissions and limitations
    under the License.
-    
+
      SPDX-License-Identifier: Apache-2.0
 -->
 
@@ -93,7 +93,7 @@
     <ver.commons-io>2.22.0</ver.commons-io>
     <ver.commons-cli>1.7.0</ver.commons-cli>
     <ver.commons-lang3>3.22.0</ver.commons-lang3>
-    <ver.commons-math4>4.0-beta1</ver.commons-math4>
+    <ver.commons-numbers-combinatorics>1.3</ver.commons-numbers-combinatorics>
     <ver.commons-rdf>0.5.0</ver.commons-rdf>
     <ver.commons-csv>1.14.1</ver.commons-csv>
     <ver.commons-codec>1.23.0</ver.commons-codec>
@@ -235,7 +235,7 @@
 
     <profile>
       <!--
-          This is the complete profile, it builds everything including 
+          This is the complete profile, it builds everything including
           any building modules, javadoc and the distribution packages.
       -->
       <id>complete</id>
@@ -408,8 +408,8 @@
 
       <dependency>
         <groupId>org.apache.commons</groupId>
-        <artifactId>commons-math4-legacy</artifactId>
-        <version>${ver.commons-math4}</version>
+        <artifactId>commons-numbers-combinatorics</artifactId>
+        <version>${ver.commons-numbers-combinatorics}</version>
       </dependency>
 
       <dependency>
@@ -471,8 +471,8 @@
         <version>VERSION</version>
       </dependency>
       -->
-      <!-- 
-          jspecify comes from gauva, caffeine, junit and micrometer. 
+      <!--
+          jspecify comes from gauva, caffeine, junit and micrometer.
       -->
       <dependency>
         <groupId>org.jspecify</groupId>

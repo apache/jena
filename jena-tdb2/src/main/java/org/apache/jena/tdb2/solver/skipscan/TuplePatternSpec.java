@@ -32,11 +32,11 @@ import org.apache.jena.sparql.core.Var;
  */
 record TuplePatternSpec(
         Node[] tuple,
-        List<Var> projection, // JoinKey is a list with unique elements.
+        List<Var> projection,  // Duplicate-free list of projected variables.
         VarMap[] varMaps,
-        int[] projs,        // array of projected indices - get the var using tuple[projs[i]]
+        int[] projs,           // Indices of projected vars - get the var using tuple[projs[i]].
         EqualityLink[] equalityLinks,
-        int neededSlotsMask) { // Omits the indices of unconstrained, undistinguished var.
+        int neededSlotsMask) { // Bit mask of needed slots. Indices of vars that are both non-constrained and non-distinguished are omitted.
 
     @Override
     public String toString() {

@@ -94,10 +94,10 @@ public class TestAggregatorsSkipScan {
         expectSkipScan("SELECT (avg(DISTINCT ?o) AS ?avg) (sum(DISTINCT ?o) AS ?sum) { GRAPH ?g { ?s ?p ?o } }");
     }
 
-    /** Sample should prevent skip scan in order to preserve value distribution. */
+    /** The SPARQL specification does not mandate SAMPLE to preserve value distribution. */
     @Test
-    public void test_no_skipScan_02() {
-        expectNoSkipScan("SELECT (min(?o) AS ?min) (sample(?o) AS ?max) { ?s ?p ?o }");
+    public void test_skipScan_04() {
+        expectSkipScan("SELECT (min(?o) AS ?min) (sample(?o) AS ?max) { ?s ?p ?o }");
     }
 
     /** Mix of distinct / non-distinct aggregator - should not use skip scan. */

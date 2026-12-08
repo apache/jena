@@ -45,6 +45,7 @@ import org.apache.jena.sparql.expr.aggregate.AggMax;
 import org.apache.jena.sparql.expr.aggregate.AggMedianDistinct;
 import org.apache.jena.sparql.expr.aggregate.AggMin;
 import org.apache.jena.sparql.expr.aggregate.AggModeDistinct;
+import org.apache.jena.sparql.expr.aggregate.AggSample;
 import org.apache.jena.sparql.expr.aggregate.AggSampleDistinct;
 import org.apache.jena.sparql.expr.aggregate.AggSumDistinct;
 import org.apache.jena.sparql.expr.aggregate.Aggregator;
@@ -54,14 +55,13 @@ public class SkipScanRewrite {
 
     /**
      * Returns true iff the argument matches the structure below.
-     * Brackets indicate optional operation types.
+     * Question marks indicate optional operator types, asterisks zero or more repetitions.
      *
      * <pre>{@code
-     * OpDistinct
-     *   OpProject
-     *     [OpFilter]
-     *       [OpExtend]
-     *         OpBGP|OpQuadPattern with a single triple/quad
+     * OpDistinct?
+     *   OpProject?
+     *     (OpFilter|OpExtend)*  // Filter and extend may be repeated.
+     *       OpBGP|OpQuadPattern with a single triple/quad
      * }</pre>
      */
     public static boolean isSkipScanCandidate(Op inputOp) {
@@ -76,12 +76,10 @@ public class SkipScanRewrite {
             op = opP.getSubOp();
         }
 
-        if (op instanceof OpFilter opF) {
-            op = opF.getSubOp();
-        }
-
-        if (op instanceof OpExtend opE) {
-            op = opE.getSubOp();
+        while (true) {
+            if (op instanceof OpFilter opF) { op = opF.getSubOp(); continue; }
+            if (op instanceof OpExtend opE) { op = opE.getSubOp(); continue; }
+            break;
         }
 
         BasicPattern bp = null;
@@ -103,6 +101,8 @@ public class SkipScanRewrite {
     public static Op tryRewriteAsSkipScan(OpDistinct op) {
         if (isSkipScanCandidate(op)) {
             Op op1 = Transformer.transform(new TransformDistinctPlacement(), op);
+
+            // FIXME After Claude review #2, we may now need to merge adjacent OpExtend, OpFilter (anything else?)
 
             TransformSkipScan xform = new TransformSkipScan();
             Op op2 = Transformer.transform(xform, op1);
@@ -179,9 +179,9 @@ public class SkipScanRewrite {
             || agg instanceof AggGroupConcatDistinct
             // Non-distinct MIN/MAX are distinct-invariant.
             || agg instanceof AggMin
-            || agg instanceof AggMax;
-            // For sample retain the original distribution - so exclude.
-            // || agg instanceof AggSample
+            || agg instanceof AggMax
+            // Treat plain SAMPLE (without DISTINCT) is effectively distinct-invariant.
+            || agg instanceof AggSample;
     }
 
     private static ExprAggregator convertToNonDistinct(ExprAggregator eAgg) {
