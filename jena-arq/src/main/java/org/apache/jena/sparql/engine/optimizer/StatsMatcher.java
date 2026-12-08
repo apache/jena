@@ -319,6 +319,11 @@ public final class StatsMatcher {
             return w;
         }
 
+        if ( pred.isNode() )
+            // A fixed term that is not a URI (e.g. a literal from a binding).
+            // It can not match any triple in RDF data.
+            return 0;
+
         if ( pred.equals(TERM) ) {
             double w = NOMATCH;
             w = search(TERM, subj, pred, obj, w);
