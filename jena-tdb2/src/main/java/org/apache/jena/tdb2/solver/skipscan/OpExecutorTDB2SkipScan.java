@@ -135,7 +135,6 @@ public class OpExecutorTDB2SkipScan {
 
         PatternQuery cacheKey = PatternQuery.toCacheKey(subst);
         SkipScanCandidate bestCandidate = indexCache.computeIfAbsent(cacheKey, cq -> {
-            // System.err.println("NO CACHE HIT: " + canonicalQuery);
             SkipScanCandidate r = findBestCandidate(subst, execCxt);
             return r;
         });
@@ -164,14 +163,11 @@ public class OpExecutorTDB2SkipScan {
             }
         }
 
-        // FIXME Ugly but just for testing
-        // innerIter = QueryIterPlainWrapper.create(Iter.iter(innerIter).filter(b -> Algebra.compatible(b, binding)));
-        // innerIter = QueryIter.flatMap(innerIter, b -> Algebra.compatible(b, binding) ? QueryIterSingleton.create(binding, execCxt) : QueryIt, execCxt);
-
         QueryIter result = new QueryIterCommonParent(innerIter, binding, execCxt);
         return result;
     }
 
+    /** Computes the list of skip scan candidates and returns the first (=best) item. Returns null if no suitable skip scan candidate exists. */
     public static SkipScanCandidate findBestCandidate(PatternQuery patternQuery, ExecutionContext execCxt) {
         Node[] tuple = patternQuery.tuple();
         NodeTupleTable table = resolveTable(tuple.length, execCxt);
@@ -200,7 +196,7 @@ public class OpExecutorTDB2SkipScan {
         return execCandidate(nodeTupleTable, distinct, lookup, best, execCxt);
     }
 
-    /** Must only be called if hasNeededColumns returned true. */
+    /** Computes which index-space columns are needed  Returns null iff tm does not supply all columns referenced by pattern spec.  */
     public static IndexMatch computeIndexMatch(TupleMap tm, TuplePatternSpec patternSpec) {
         Node[] quad = patternSpec.tuple();
         boolean canDoDirectDistinct = true;
@@ -267,7 +263,7 @@ public class OpExecutorTDB2SkipScan {
             return null;
         }
 
-        // Trim unused residual-column capacity.
+        // Trim unused residual-column array capacity.
         if (residualColumns != null && residualColumns.length != numResidualConditions) {
             residualColumns = Arrays.copyOf(residualColumns, numResidualConditions);
         }
@@ -276,6 +272,7 @@ public class OpExecutorTDB2SkipScan {
     }
 
     /** Resolve the {@link NodeTupleTable} for a pattern of the given tuple length. */
+    // FIXME Relies on prior check to isForTDB!
     public static NodeTupleTable resolveTable(int tupleLength, ExecutionContext execCxt) {
         if (tupleLength == 3) {
             GraphTDB graph = (GraphTDB)execCxt.getActiveGraph();
@@ -310,6 +307,7 @@ public class OpExecutorTDB2SkipScan {
         return candidates;
     }
 
+    /** Plan execution of the pattern against the index. Returns null if the index is unsuitable. */
     static SkipScanCandidate planCandidate(TuplePatternSpec lookup, TupleIndex tupleIndex) {
         // Only consider indexes backed by a BPlusTree
         if (!(tupleIndex instanceof TupleIndexRecord r) || !(r.getRangeIndex() instanceof BPlusTree))
@@ -336,7 +334,7 @@ public class OpExecutorTDB2SkipScan {
         return best;
     }
 
-    /** Execute a previously planned candidate. */
+    /** Execute a previously planned candidate. Never returns null. */
     public static QueryIterator execCandidate(NodeTupleTable nodeTupleTable, boolean distinct, TuplePatternSpec lookup,
                                               SkipScanCandidate candidate, ExecutionContext execCxt) {
         NodeTable nodeTable = nodeTupleTable.getNodeTable();
@@ -366,9 +364,7 @@ public class OpExecutorTDB2SkipScan {
         return r;
     }
 
-    /**
-     * Actual execution.
-     */
+    /** Actual execution. Never returns null. */
     @SuppressWarnings("removal")
     public static QueryIterator exec(TupleIndex tupleIndex, NodeTable nodeTable, List<Var> projectVars, IndexMap map, ExecutionContext execCxt) {
         // Cast validity of the arguments is assumed to be ensured!
@@ -395,7 +391,7 @@ public class OpExecutorTDB2SkipScan {
             finalProj = map.proj();
         } else {
             // For linked slots, such as {?s :p ?s} introduce dummy non-distinguished vars.
-            // {?s :p ?s} becomes {?s :p ?.foo} FILTER(?s = ?.foo)
+            // {?s :p ?s} becomes {?s :p ?.X} FILTER(?s = ?.X)
 
             // The variables of the equalityLinks may not have been projected yet.
             // So we must compute a proper projection.
