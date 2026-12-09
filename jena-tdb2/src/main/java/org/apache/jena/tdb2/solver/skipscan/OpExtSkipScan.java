@@ -41,8 +41,8 @@ public class OpExtSkipScan
 
     static final Symbol symOpExecutor = SystemTDB.allocSymbol("opExecutor");
 
-    public static void setOpExecutorIfAbsent(Context cxt, OpExecutor opExecutor) {
-        cxt.computeIfAbsent(symOpExecutor, x -> opExecutor);
+    public static void setOpExecutor(Context cxt, OpExecutor opExecutor) {
+        cxt.set(symOpExecutor, opExecutor);
     }
 
     public static OpExecutor getOpExecutor(Context cxt) {

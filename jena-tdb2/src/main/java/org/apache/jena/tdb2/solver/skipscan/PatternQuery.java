@@ -193,13 +193,14 @@ public record PatternQuery(boolean distinct, List<Var> project, Node[] tuple) {
         return newTuple;
     }
 
-    /** Substitute all variables in a PatternQuery. Akin to {@link Substitute}. */
+    /**
+     * Substitute all variables in a PatternQuery. Akin to {@link Substitute}.
+     *
+     * Does NOT pass the result through {@link #harmonizedTuple(Node, Node, Node, Node)}:
+     * Substituting the graph component of a four-tuple with the default graph will not return a three-tuple.
+     */
     public static PatternQuery substitute(PatternQuery patternQuery, Binding binding) {
         Node[] newTuple = transform(n -> Var.lookup(binding, n), patternQuery.tuple);
-
-        if (newTuple.length == 4) {
-            newTuple = harmonizedTuple(newTuple[0], newTuple[1], newTuple[2], newTuple[3]);
-        }
 
         Builder<Var> builder = ImmutableUniqueList.newUniqueListBuilder();
         for (Var v : patternQuery.project) {
