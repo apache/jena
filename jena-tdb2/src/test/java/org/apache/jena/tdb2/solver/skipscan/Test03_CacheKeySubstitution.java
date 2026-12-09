@@ -19,10 +19,10 @@
  *   SPDX-License-Identifier: Apache-2.0
  */
 
-package org.apache.jena.tdb2.solver.skipscan_3995;
+package org.apache.jena.tdb2.solver.skipscan;
 
-import static org.apache.jena.tdb2.solver.skipscan_3995.SkipScanTestLib.assertSkipScanAgrees;
-import static org.apache.jena.tdb2.solver.skipscan_3995.SkipScanTestLib.tdb2;
+import static org.apache.jena.tdb2.solver.skipscan.SkipScanTestLib.assertSkipScanAgrees;
+import static org.apache.jena.tdb2.solver.skipscan.SkipScanTestLib.tdb2;
 
 import org.apache.jena.dboe.base.file.Location;
 import org.apache.jena.riot.Lang;

@@ -305,14 +305,8 @@ public class OpExecutorTDB2SkipScan {
             throw new IllegalArgumentException("Unexpected tuple length: " + tupleLength);
         }
 
-        // Defensive guard - should not be needed today. The tuple width and the storage are
-        // paired at rewrite time (PatternQuery.harmonizedTuple allocates 3 slots only for the
-        // default graph, else 4), and chooseNodeTupleTable gives a named GraphTDB its quad-wide
-        // table, so a mismatch would need some query path that reaches this executor with a
-        // named active graph - probed: FROM <g> queries and direct queries against a named
-        // model both bypass the TDB op-executor entirely. Guard anyway: if future changes ever
-        // break that pairing, fail over to the general machinery rather than match pattern slots
-        // against misaligned index columns.
+        // Defensive guard: If future changes ever break tuple/table length pairing then
+        // fail over to the general machinery rather than match against misaligned index columns.
         if (table != null && table.getTupleLen() != tupleLength)
             return null;
 
