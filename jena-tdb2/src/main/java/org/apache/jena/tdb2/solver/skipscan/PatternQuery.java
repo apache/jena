@@ -63,6 +63,9 @@ public record PatternQuery(boolean distinct, List<Var> project, Node[] tuple) {
     /** Union graph variable. May appear in {@link #tuple} but never in {@link #project}. */
     static final Var unionGraph = new VarAlloc(ARQConstants.allocVarAnonMarker + "G").allocVar();
 
+    /** Constant used in cache keys. */
+    private static final Node CONST = NodeFactory.createLiteralString("C");
+
     /**
      * Create a PatternOp structure from the argument. Returns null on failure.
      *
@@ -90,7 +93,7 @@ public record PatternQuery(boolean distinct, List<Var> project, Node[] tuple) {
      * @param inputOp The input Op.
      * @return A PatternOp instance or null.
      */
-    static PatternQuery createOrNull$(Op inputOp) {
+    static PatternQuery createOrNull(Op inputOp) {
         PatternQuery result = null;
 
         Node g = null;
@@ -129,17 +132,25 @@ public record PatternQuery(boolean distinct, List<Var> project, Node[] tuple) {
                 projectVars = ImmutableUniqueList.createUniqueList(varSet);
             }
 
-            if (g == null || Quad.isDefaultGraph(g)) {
-                tuple = new Node[] { t.getSubject(), t.getPredicate(), t.getObject() };
-            } else if (Quad.isUnionGraph(g)) {
-                tuple = new Node[] { unionGraph, t.getSubject(), t.getPredicate(), t.getObject() };
-            } else {
-                tuple = new Node[] { g, t.getSubject(), t.getPredicate(), t.getObject() };
-            }
-
+            tuple = harmonizedTuple(g, t.getSubject(), t.getPredicate(), t.getObject());
             result = new PatternQuery(distinct, projectVars, tuple);
         }
         return result;
+    }
+
+    /** Create a harmonized tuple:
+     *  If g is the default graph or null then return a three-tuple (graph component omitted).
+     *  Otherwise return a four-tuple. */
+    public static Node[] harmonizedTuple(Node g, Node s, Node p, Node o) {
+        Node[] tuple;
+        if (g == null || Quad.isDefaultGraph(g)) {
+            tuple = new Node[] { s, p, o };
+        } else if (Quad.isUnionGraph(g)) {
+            tuple = new Node[] { unionGraph, s, p, o };
+        } else {
+            tuple = new Node[] { g, s, p, o };
+        }
+        return tuple;
     }
 
     public Op effectiveOp() {
@@ -184,6 +195,11 @@ public record PatternQuery(boolean distinct, List<Var> project, Node[] tuple) {
     /** Substitute all variables in a PatternQuery. Akin to {@link Substitute}. */
     public static PatternQuery substitute(PatternQuery patternQuery, Binding binding) {
         Node[] newTuple = transform(n -> Var.lookup(binding, n), patternQuery.tuple);
+
+        if (newTuple.length == 4) {
+            newTuple = harmonizedTuple(newTuple[0], newTuple[1], newTuple[2], newTuple[3]);
+        }
+
         Builder<Var> builder = ImmutableUniqueList.newUniqueListBuilder();
         for (Var v : patternQuery.project) {
             if (!binding.contains(v)) {
@@ -193,9 +209,6 @@ public record PatternQuery(boolean distinct, List<Var> project, Node[] tuple) {
         ImmutableUniqueList<Var> newProject = builder.build();
         return new PatternQuery(patternQuery.distinct, newProject, newTuple);
     }
-
-    private static final Node CONST = NodeFactory.createLiteralString("C");
-
 
     /**
      * Create a cache key representation of the argument:
