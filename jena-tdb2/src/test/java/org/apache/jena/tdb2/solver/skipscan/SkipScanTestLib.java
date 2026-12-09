@@ -19,7 +19,7 @@
  *   SPDX-License-Identifier: Apache-2.0
  */
 
-package org.apache.jena.tdb2.solver.skipscan_3995;
+package org.apache.jena.tdb2.solver.skipscan;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -36,10 +36,8 @@ import org.apache.jena.riot.RDFParser;
 import org.apache.jena.sparql.algebra.Table;
 import org.apache.jena.sparql.engine.binding.Binding;
 import org.apache.jena.sparql.exec.QueryExec;
-import org.apache.jena.sparql.exec.QueryExecBuilder;
 import org.apache.jena.system.Txn;
 import org.apache.jena.tdb2.TDB2Factory;
-import org.apache.jena.tdb2.solver.skipscan.OpExecutorTDB2SkipScan;
 import org.apache.jena.tdb2.store.DatasetGraphTDB;
 import org.apache.jena.tdb2.store.NodeId;
 import org.apache.jena.tdb2.store.nodetable.NodeTable;
@@ -75,14 +73,11 @@ public class SkipScanTestLib {
     public static List<Binding> rows(DatasetGraphTDB dsg, String queryString, boolean skipScan,
                                      LongAdder okCounter, LongAdder failoverCounter) {
         Query query = QueryFactory.create(PREFIXES + queryString);
-        Table table = Txn.calculateRead(dsg, () -> {
-            QueryExecBuilder builder = QueryExec.dataset(dsg).query(query).set(SystemTDB.symSkipScan, skipScan);
-            if ( okCounter != null )
-                builder = builder.set(OpExecutorTDB2SkipScan.symSkipScanOkCounter, okCounter);
-            if ( failoverCounter != null )
-                builder = builder.set(OpExecutorTDB2SkipScan.symSkipScanFailoverCounter, failoverCounter);
-            return builder.table();
-        });
+        Table table = Txn.calculateRead(dsg, () -> QueryExec.dataset(dsg).query(query)
+            .set(SystemTDB.symSkipScan, skipScan)
+            .set(OpExecutorTDB2SkipScan.symSkipScanOkCounter, okCounter)
+            .set(OpExecutorTDB2SkipScan.symSkipScanFailoverCounter, failoverCounter)
+            .table());
         List<Binding> result = new ArrayList<>();
         table.rows().forEachRemaining(result::add);
         return result;

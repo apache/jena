@@ -21,8 +21,8 @@
 
 package org.apache.jena.tdb2.solver.skipscan;
 
-import static org.apache.jena.tdb2.solver.skipscan_3995.SkipScanTestLib.tdb2;
-import static org.apache.jena.tdb2.solver.skipscan_3995.SkipScanTestLib.tripleTable;
+import static org.apache.jena.tdb2.solver.skipscan.SkipScanTestLib.tdb2;
+import static org.apache.jena.tdb2.solver.skipscan.SkipScanTestLib.tripleTable;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;

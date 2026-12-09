@@ -19,7 +19,7 @@
  *   SPDX-License-Identifier: Apache-2.0
  */
 
-package org.apache.jena.tdb2.solver.skipscan_3995;
+package org.apache.jena.tdb2.solver.skipscan;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -33,7 +33,6 @@ import org.junit.jupiter.api.Test;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.sparql.core.Var;
-import org.apache.jena.tdb2.solver.skipscan.PatternQuery;
 
 /**
  * Finding 8 - {@code PatternQuery:59}.

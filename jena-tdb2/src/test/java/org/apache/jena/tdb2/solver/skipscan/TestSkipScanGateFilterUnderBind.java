@@ -19,12 +19,12 @@
  *   SPDX-License-Identifier: Apache-2.0
  */
 
-package org.apache.jena.tdb2.solver.skipscan_3995;
+package org.apache.jena.tdb2.solver.skipscan;
 
-import static org.apache.jena.tdb2.solver.skipscan_3995.SkipScanTestLib.assertSkipScanAgrees;
-import static org.apache.jena.tdb2.solver.skipscan_3995.SkipScanTestLib.reference;
-import static org.apache.jena.tdb2.solver.skipscan_3995.SkipScanTestLib.rows;
-import static org.apache.jena.tdb2.solver.skipscan_3995.SkipScanTestLib.tdb2;
+import static org.apache.jena.tdb2.solver.skipscan.SkipScanTestLib.assertSkipScanAgrees;
+import static org.apache.jena.tdb2.solver.skipscan.SkipScanTestLib.reference;
+import static org.apache.jena.tdb2.solver.skipscan.SkipScanTestLib.rows;
+import static org.apache.jena.tdb2.solver.skipscan.SkipScanTestLib.tdb2;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -36,7 +36,6 @@ import org.junit.jupiter.api.Test;
 import org.apache.jena.atlas.lib.ListUtils;
 import org.apache.jena.sparql.algebra.Op;
 import org.apache.jena.sparql.sse.SSE;
-import org.apache.jena.tdb2.solver.skipscan.SkipScanRewrite;
 import org.apache.jena.tdb2.store.DatasetGraphTDB;
 
 /**
