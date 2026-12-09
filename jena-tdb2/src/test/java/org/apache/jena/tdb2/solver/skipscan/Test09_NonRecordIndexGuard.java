@@ -21,8 +21,8 @@
 
 package org.apache.jena.tdb2.solver.skipscan;
 
-import static org.apache.jena.tdb2.solver.skipscan_3995.SkipScanTestLib.tdb2;
-import static org.apache.jena.tdb2.solver.skipscan_3995.SkipScanTestLib.tripleIndex;
+import static org.apache.jena.tdb2.solver.skipscan.SkipScanTestLib.tdb2;
+import static org.apache.jena.tdb2.solver.skipscan.SkipScanTestLib.tripleIndex;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import java.util.List;

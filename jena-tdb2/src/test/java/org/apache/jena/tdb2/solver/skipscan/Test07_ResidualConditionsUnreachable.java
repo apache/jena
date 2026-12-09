@@ -21,8 +21,8 @@
 
 package org.apache.jena.tdb2.solver.skipscan;
 
-import static org.apache.jena.tdb2.solver.skipscan_3995.SkipScanTestLib.tdb2;
-import static org.apache.jena.tdb2.solver.skipscan_3995.SkipScanTestLib.tripleTable;
+import static org.apache.jena.tdb2.solver.skipscan.SkipScanTestLib.tdb2;
+import static org.apache.jena.tdb2.solver.skipscan.SkipScanTestLib.tripleTable;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -32,7 +32,6 @@ import org.apache.jena.atlas.lib.tuple.TupleMap;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.sparql.core.Var;
-import org.apache.jena.tdb2.solver.skipscan_3995.SkipScanTestLib;
 import org.apache.jena.tdb2.store.DatasetGraphTDB;
 import org.apache.jena.tdb2.store.tupletable.TupleIndex;
 import org.junit.jupiter.api.Test;

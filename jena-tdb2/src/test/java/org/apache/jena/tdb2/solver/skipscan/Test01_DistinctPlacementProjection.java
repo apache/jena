@@ -19,10 +19,10 @@
  *   SPDX-License-Identifier: Apache-2.0
  */
 
-package org.apache.jena.tdb2.solver.skipscan_3995;
+package org.apache.jena.tdb2.solver.skipscan;
 
-import static org.apache.jena.tdb2.solver.skipscan_3995.SkipScanTestLib.assertSkipScanAgrees;
-import static org.apache.jena.tdb2.solver.skipscan_3995.SkipScanTestLib.tdb2;
+import static org.apache.jena.tdb2.solver.skipscan.SkipScanTestLib.assertSkipScanAgrees;
+import static org.apache.jena.tdb2.solver.skipscan.SkipScanTestLib.tdb2;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.Set;
@@ -34,7 +34,6 @@ import org.apache.jena.sparql.algebra.OpVars;
 import org.apache.jena.sparql.algebra.Transformer;
 import org.apache.jena.sparql.core.Var;
 import org.apache.jena.sparql.sse.SSE;
-import org.apache.jena.tdb2.solver.skipscan.TransformDistinctPlacement;
 import org.apache.jena.tdb2.store.DatasetGraphTDB;
 
 /**

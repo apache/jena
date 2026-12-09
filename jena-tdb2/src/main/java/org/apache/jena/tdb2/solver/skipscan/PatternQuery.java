@@ -60,8 +60,9 @@ import org.apache.jena.sparql.util.VarUtils;
  */
 public record PatternQuery(boolean distinct, List<Var> project, Node[] tuple) {
 
-    /** Union graph variable. May appear in {@link #tuple} but never in {@link #project}. */
-    static final Var unionGraph = new VarAlloc(ARQConstants.allocVarAnonMarker + "G").allocVar();
+    /** Internal Union graph variable. Distinct from any user supplied variable.
+     *  May appear in {@link #tuple} but never in {@link #project}. */
+    static final Var unionGraph = new VarAlloc(ARQConstants.allocVarAnonMarker + "UG").allocVar();
 
     /** Constant used in cache keys. */
     private static final Node CONST = NodeFactory.createLiteralString("C");
