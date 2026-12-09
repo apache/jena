@@ -319,11 +319,6 @@ public final class StatsMatcher {
             return w;
         }
 
-        if ( pred.isNodeLiteral() )
-            // A literal (e.g. from a binding) in the predicate position.
-            // It can not match any triple in RDF data.
-            return 0;
-
         if ( pred.equals(TERM) ) {
             double w = NOMATCH;
             w = search(TERM, subj, pred, obj, w);
@@ -339,6 +334,10 @@ public final class StatsMatcher {
             // w = search(ANY, subj, pred, obj, w) ;
             // return w ;
         }
+
+        // Any other RDF term (literal, blank node, triple term) can not be a predicate in RDF.
+        if ( pred.isNode() )
+            return NOMATCH;
 
         throw new ARQException("Unidentified predicate: " + pred + " in (" + subj + " " + pred + " " + obj + ")");
 

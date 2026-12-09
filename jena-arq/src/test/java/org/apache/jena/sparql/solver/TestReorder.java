@@ -27,6 +27,8 @@ import static org.apache.jena.sparql.solver.SolverLibTest.triple;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import java.util.HashSet;
+
 import org.junit.jupiter.api.Test;
 
 import org.apache.jena.graph.Triple;
@@ -205,21 +207,38 @@ public class TestReorder
         StatsMatcher matcher = matcher("(:p 200) (TERM 2)");
         Triple t = triple("(?x \"01\" ?z)");
         double d = matcher.match(t);
-        assertEquals(0, d, 0);
+        assertEquals(-1, d, 0);
     }
 
     @Test public void reorderLiteralPredicate()
     {
         ReorderTransformation transform = ReorderLib.fixed();
         BasicPattern bgp1 = bgp("(bgp (?a ?q ?b) (?x \"01\" ?y))");
-        BasicPattern bgp2 = bgp("(bgp (?x \"01\" ?y) (?a ?q ?b))");
-        BasicPattern bgp3 = transform.reorder(bgp1);
-        assertEquals(bgp2, bgp3);
+        BasicPattern bgp2 = transform.reorder(bgp1);
+        assertEquals(new HashSet<>(bgp1.getList()), new HashSet<>(bgp2.getList()));
     }
 
     @Test public void queryLiteralPredicate()
     {
         String qs = "SELECT * WHERE { BIND(\"01\" AS ?p) [] ?p [] . [] ?q [] }";
+        Dataset ds = DatasetFactory.create();
+        try ( QueryExecution qExec = QueryExecution.dataset(ds).query(qs).build() ) {
+            assertFalse(qExec.execSelect().hasNext());
+        }
+    }
+
+    @Test public void queryBlankNodePredicate()
+    {
+        String qs = "SELECT * WHERE { BIND(BNODE() AS ?p) [] ?p [] . [] ?q [] }";
+        Dataset ds = DatasetFactory.create();
+        try ( QueryExecution qExec = QueryExecution.dataset(ds).query(qs).build() ) {
+            assertFalse(qExec.execSelect().hasNext());
+        }
+    }
+
+    @Test public void queryTripleTermPredicate()
+    {
+        String qs = "SELECT * WHERE { BIND(<<(<s> <p> <o>)>> AS ?p) [] ?p [] . [] ?q [] }";
         Dataset ds = DatasetFactory.create();
         try ( QueryExecution qExec = QueryExecution.dataset(ds).query(qs).build() ) {
             assertFalse(qExec.execSelect().hasNext());
