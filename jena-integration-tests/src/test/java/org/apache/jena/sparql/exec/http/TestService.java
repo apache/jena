@@ -521,6 +521,12 @@ public class TestService {
         expectQueryExecExceptionFromURL("http://localhost:3030/$/action");
     }
 
+    @Test public void service_check_URL_5() {
+        String string = "http://localhost:3030/%24/action";
+        String queryString = "SELECT * { SERVICE <"+string+"> { } }";
+        expectQueryExecExceptionFromURL("http://localhost:3030/%24/action");
+    }
+
     private void expectQueryExecExceptionFromURL(String string) {
         String queryString = "SELECT * { SERVICE <"+string+"> { } }";
         assertThrows(QueryExecException.class, ()->{
