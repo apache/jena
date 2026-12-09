@@ -47,7 +47,6 @@ import org.apache.jena.sparql.engine.optimizer.reorder.ReorderProc;
 import org.apache.jena.sparql.engine.optimizer.reorder.ReorderTransformation;
 import org.apache.jena.sparql.expr.ExprList;
 import org.apache.jena.sparql.mgt.Explain;
-import org.apache.jena.tdb2.solver.skipscan.OpExecutorTDB2SkipScan;
 import org.apache.jena.tdb2.solver.skipscan.OpExtSkipScan;
 import org.apache.jena.tdb2.solver.skipscan.SkipScanRewrite;
 import org.apache.jena.tdb2.store.DatasetGraphTDB;
@@ -105,7 +104,6 @@ public class OpExecutorTDB2 extends OpExecutor
             if ( isSkipScanEnabled ) {
                 Op rewritten = SkipScanRewrite.tryRewriteAsSkipScan(opDistinct);
                 if (rewritten != null && !opDistinct.equals(rewritten)) {
-                    OpExtSkipScan.setOpExecutorIfAbsent(execCxt.getContext(), this);
                     return exec(rewritten, input);
                 }
             }
@@ -121,13 +119,22 @@ public class OpExecutorTDB2 extends OpExecutor
             if ( isSkipScanEnabled ) {
                 Op rewritten = SkipScanRewrite.tryRewriteAsSkipScan(opGroup);
                 if (rewritten != null) {
-                    OpExtSkipScan.setOpExecutorIfAbsent(execCxt.getContext(), this);
                     return exec(rewritten, input);
                 }
             }
         }
 
         return super.execute(opGroup, input);
+    }
+
+    @Override
+    protected QueryIterator execute(OpExt opExt, QueryIterator input) {
+        if (opExt instanceof OpExtSkipScan) {
+            // Skip scan requires access to the current executor
+            // in order to execute against it as a fallback.
+            OpExtSkipScan.setOpExecutor(execCxt.getContext(), this);
+        }
+        return super.execute(opExt, input);
     }
 
     @Override
