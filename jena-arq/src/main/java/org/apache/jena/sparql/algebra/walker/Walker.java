@@ -135,26 +135,15 @@ public class Walker {
          varExprList.forEachExpr((v,e)->walk(e, opVisitor, exprVisitor));
      }
 
-    private static OpVisitor   nullOpVisitor   = new OpVisitorBase();
-    private static ExprVisitor nullExprVisitor = new ExprVisitorBase();
-
     public static WalkerVisitor createWalker(OpVisitor opVisitor, ExprVisitor exprVisitor) {
         return createWalker(opVisitor, exprVisitor, null, null);
     }
 
     public static WalkerVisitor createWalker(OpVisitor opVisitor, ExprVisitor exprVisitor, OpVisitor beforeVisitor, OpVisitor afterVisitor) {
-        if ( opVisitor == null )
-            opVisitor = nullOpVisitor;
-        if ( exprVisitor == null )
-            exprVisitor = nullExprVisitor;
         return new WalkerVisitor(opVisitor, exprVisitor, beforeVisitor, afterVisitor) ;
     }
 
     public static WalkerVisitor createWalkerSkipService(OpVisitor opVisitor, ExprVisitor exprVisitor, OpVisitor beforeVisitor, OpVisitor afterVisitor) {
-        if ( opVisitor == null )
-            opVisitor = nullOpVisitor;
-        if ( exprVisitor == null )
-            exprVisitor = nullExprVisitor;
         return new WalkerVisitorSkipService(opVisitor, exprVisitor, beforeVisitor, afterVisitor) ;
     }
 
