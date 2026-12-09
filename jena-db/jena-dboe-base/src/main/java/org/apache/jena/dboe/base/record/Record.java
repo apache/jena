@@ -191,35 +191,4 @@ public class Record //implements Comparable<Record>
         // If we reach here, the entire array overflowed (e.g., [255, 255] -> [0, 0])
         return null;
     }
-
-    /**
-     * Pad {@code record} with zeros such that the lengths of its
-     * key and value arrays match those of the {@code prototype} record.
-     *
-     * If no padding is needed then {@code record} is returned.
-     * Otherwise, a new record is created.
-     */
-    public static Record padRight(Record record, Record prototype, byte padValue) {
-        byte[] rkey = record.getKey();
-        byte[] rval = record.getValue();
-
-        byte[] pkey = prototype.getKey();
-        byte[] pval = prototype.getValue();
-
-        byte[] key = pkey == null ? rkey : padRight(rkey, pkey.length, padValue);
-        byte[] val = pval == null ? rval : padRight(rval, pval.length, padValue);
-        return (key == rkey && val == rval) ? record : new Record(key, val);
-    }
-
-    private static byte[] padRight(byte[] arr, int length, byte padValue) {
-        if (length <= arr.length) {
-            return arr;
-        }
-        byte[] r = Arrays.copyOf(arr, length); // Implicitly pads with 0 bytes
-        if (padValue != 0) {
-            // Pad with non-zero bytes.
-            Arrays.fill(r, arr.length, length, padValue);
-        }
-        return r;
-    }
 }

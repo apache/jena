@@ -27,13 +27,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Objects;
 
 import org.junit.jupiter.api.Test;
-
+import org.apache.jena.graph.Node;
 import org.apache.jena.sparql.algebra.Op;
 import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.engine.ExecutionContext;
 import org.apache.jena.sparql.sse.SSE;
 import org.apache.jena.system.Txn;
 import org.apache.jena.tdb2.TDB2Factory;
+import org.apache.jena.tdb2.store.nodetupletable.NodeTupleTable;
 import org.apache.jena.tdb2.sys.TDBInternal;
 
 public class TestFindBestIndex {
@@ -127,9 +128,13 @@ public class TestFindBestIndex {
 
         ExecutionContext execCxt = ExecutionContext.create(testDsg);
         Op op = SSE.parseOp(opStr);
-        PatternQuery pq = Objects.requireNonNull(PatternQuery.createOrNull$(op));
+        PatternQuery pq = Objects.requireNonNull(PatternQuery.createOrNull(op));
 
-        SkipScanCandidate candidate = OpExecutorTDB2SkipScan.findBestCandidate(pq, execCxt);
+        Node[] tuple = pq.tuple();
+        NodeTupleTable table = OpExecutorTDB2SkipScan.resolveTable(tuple.length, execCxt);
+        TuplePatternSpec lookup = TuplePatternSpec.create(tuple, pq.project());
+
+        SkipScanCandidate candidate = OpExecutorTDB2SkipScan.findBestCandidate(table, lookup);
         assertNotNull(candidate);
         assertNotNull(candidate.index());
 

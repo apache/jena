@@ -37,7 +37,7 @@ public class TransformSkipScan
     @Override
     public Op transform(OpDistinct opDistinct, Op subOp) {
         Op result = super.transform(opDistinct, subOp); // effectively `new OpDistinct(subOp)`;
-        PatternQuery pq = PatternQuery.createOrNull$(result);
+        PatternQuery pq = PatternQuery.createOrNull(result);
         if (pq != null) {
             result = new OpExtSkipScan(pq);
             ++numAppliedTransforms;
