@@ -59,6 +59,8 @@ import org.junit.platform.suite.api.Suite;
     , Test12_PrefixIteratorRange.class
     , Test13_OpExtSkipScanContract.class
     , Test14_AddResourceObjectsAsSubjects.class
+    , TestSkipScanGateFilterUnderBind.class
+    , TestUnionGraphVariableCollision.class
 })
 public class TS_SkipScan_3995 {
 }
