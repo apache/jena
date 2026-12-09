@@ -199,19 +199,11 @@ public class TestReorder
         assertEquals(2, d, 0);
     }
 
-    // GH-4497 : A non-URI term in the predicate position matches nothing.
+    // GH-4497 : A literal in the predicate position matches nothing.
     @Test public void match_28()
     {
         StatsMatcher matcher = matcher("(:p 200) (TERM 2)");
         Triple t = triple("(?x \"01\" ?z)");
-        double d = matcher.match(t);
-        assertEquals(0, d, 0);
-    }
-
-    @Test public void match_29()
-    {
-        StatsMatcher matcher = matcher("(:p 200) (TERM 2)");
-        Triple t = triple("(?x _:b ?z)");
         double d = matcher.match(t);
         assertEquals(0, d, 0);
     }

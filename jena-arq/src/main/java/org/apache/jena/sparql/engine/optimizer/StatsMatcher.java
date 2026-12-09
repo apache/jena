@@ -319,8 +319,8 @@ public final class StatsMatcher {
             return w;
         }
 
-        if ( pred.isNode() )
-            // A fixed term that is not a URI (e.g. a literal from a binding).
+        if ( pred.isNodeLiteral() )
+            // A literal (e.g. from a binding) in the predicate position.
             // It can not match any triple in RDF data.
             return 0;
 
