@@ -86,29 +86,15 @@ public class OpExecutorTDB2SkipScan {
     /** Symbol for tracking how often an OpExtSkipScan was executed using the specialized machinery. */
     public static final Symbol symSkipScanOkCounter = SystemTDB.allocSymbol("skipScanOkCounter");
 
-    /** Symbol for tracking how often an OpExtSkipScan was executed using the conventional machinery. */
+    /** Symbol for tracking how often an OpExtSkipScan was executed by failing over to the conventional machinery. */
     public static final Symbol symSkipScanFailoverCounter = SystemTDB.allocSymbol("skipScanFailoverCounter");
 
     public static LongAdder getSkipScanOkCounter(Context cxt) {
         return cxt.get(symSkipScanOkCounter);
     }
 
-    /** Return the skip scan count in the context. For debugging only. */
-    public static long getSkipScanOkCount(Context cxt) {
-        LongAdder adder = getSkipScanOkCounter(cxt);
-        long value = (adder == null) ? 0 : adder.longValue();
-        return value;
-    }
-
     public static LongAdder getSkipScanFailoverCounter(Context cxt) {
         return cxt.get(symSkipScanFailoverCounter);
-    }
-
-    /** Return the skip scan failover count in the context. For debugging only. */
-    public static long getSkipScanFailoverCount(Context cxt) {
-        LongAdder adder = getSkipScanFailoverCounter(cxt);
-        long value = (adder == null) ? 0 : adder.longValue();
-        return value;
     }
 
     public static QueryIterator exec(PatternQuery patternQuery, QueryIterator input, ExecutionContext execCxt, OpExecutor opExecutor) {
@@ -177,42 +163,6 @@ public class OpExecutorTDB2SkipScan {
         QueryIter result = new QueryIterCommonParent(innerIter, binding, execCxt);
         return result;
     }
-
-    /** Computes the list of skip scan candidates and returns the first (=best) item. Returns null if no suitable skip scan candidate exists. */
-//    public static SkipScanCandidate findBestCandidate(PatternQuery patternQuery, ExecutionContext execCxt) {
-//        SkipScanCandidate best = null;
-//        Node[] tuple = patternQuery.tuple();
-//        NodeTupleTable table = resolveTable(tuple.length, execCxt);
-//        if (table != null) {
-//            TuplePatternSpec lookup = TuplePatternSpec.create(tuple, patternQuery.project());
-//            List<SkipScanCandidate> candidates = planCandidates(table, lookup);
-//            best = pickBest(candidates);
-//        }
-//        return best;
-//    }
-//
-//    public static QueryIterator tryExec(PatternQuery patternQuery, ExecutionContext execCxt, SkipScanCandidate candidate) {
-//        Node[] tuple = patternQuery.tuple();
-//        NodeTupleTable table = resolveTable(tuple.length, execCxt);
-//        QueryIterator result = null;
-//        if (table != null) {
-//            TuplePatternSpec lookup = TuplePatternSpec.create(tuple, patternQuery.project());
-//            result = tryExec(table, patternQuery.distinct(), lookup, execCxt, candidate);
-//        }
-//        return result;
-//    }
-//
-//    public static QueryIterator tryExec(NodeTupleTable nodeTupleTable, boolean distinct, TuplePatternSpec lookup, ExecutionContext execCxt, SkipScanCandidate best) {
-//        // In the end we must build a tuple with the constants
-//        if (logger.isDebugEnabled()) {
-//            logger.debug("Best matching index: " + (best == null ? null : best.index()));
-//        }
-//
-//        if (best == null) {
-//            return null;
-//        }
-//        return execCandidate(nodeTupleTable, distinct, lookup, best, execCxt);
-//    }
 
     /** Computes which index-space columns are needed  Returns null iff tm does not supply all columns referenced by pattern spec.  */
     public static IndexMatch computeIndexMatch(TupleMap tm, TuplePatternSpec patternSpec) {
