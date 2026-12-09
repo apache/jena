@@ -58,7 +58,6 @@ import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.Transactional;
 import org.apache.jena.sparql.core.TransactionalLock;
 import org.apache.jena.sparql.util.Context;
-import org.apache.jena.web.HttpSC;
 import org.slf4j.Logger;
 
 /**
@@ -840,7 +839,7 @@ public class HttpAction
             case WebContent.encodingDeflate -> new DeflaterInputStream(input);
 //            case "br" :
 //            case "compress" :
-            default-> { ServletOps.error(HttpSC.BAD_REQUEST_400, HttpNames.hContentEncoding+" '"+encoding+"' encoding not supported");  yield null; }
+            default-> { ServletOps.errorBadRequest(HttpNames.hContentEncoding+" '"+encoding+"' encoding not supported");  yield null; }
         };
     }
 }

@@ -22,12 +22,14 @@
 package org.apache.jena.sparql.syntax;
 
 /**
- * An element visitor that walks the graph pattern tree for one query level. applying
+ * An element visitor that walks the graph pattern tree for one query level, applying
  * a visitor at each Element traversed.<br/>
- * Does not process subqueries.<br/>
+ * Does not process sub-queries.<br/>
  * Does not process (NOT)EXISTS in filters.<br/>
  * These will need to call down themselves if it is meaningful for the visitor.
- * Bottom-up walk - apply to subelements before applying to current element.
+ * Bottom-up walk - apply to sub-elements before applying to current element.
+ * <p>
+ * Prefer using {@link ElementExpressionWalker} which walks everything - subqueries and EXISTS.
  */
 
 public class ElementWalker {

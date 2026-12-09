@@ -167,7 +167,7 @@ public class AuthBearerFilter implements Filter {
             if ( bearerToken == null ) {
                 // Consistency check.
                 log.warn("Not a legal bearer token: "+authHeader.getAuthArgs());
-                response.sendError(HttpSC.BAD_REQUEST_400);
+                ServletOps.errorBadRequest(null);
                 return;
             }
 
