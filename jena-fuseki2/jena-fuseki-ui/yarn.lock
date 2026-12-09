@@ -4446,8 +4446,8 @@ __metadata:
   linkType: hard
 
 "cypress@npm:^16.0.0":
-  version: 16.3.0
-  resolution: "cypress@npm:16.3.0"
+  version: 16.5.0
+  resolution: "cypress@npm:16.5.0"
   dependencies:
     "@cypress/request": "npm:^4.0.0"
     "@cypress/xvfb": "npm:^1.2.4"
@@ -4471,7 +4471,6 @@ __metadata:
     execa: "npm:4.1.0"
     executable: "npm:^4.1.1"
     fs-extra: "npm:^9.1.0"
-    hasha: "npm:5.2.2"
     is-installed-globally: "npm:~0.4.0"
     listr2: "npm:^9.0.5"
     lodash: "npm:^4.17.23"
@@ -4490,7 +4489,7 @@ __metadata:
     yauzl: "npm:^3.3.1"
   bin:
     cypress: bin/cypress
-  checksum: 10c0/b655ece0f8f4e2456b1c829c06bddb366347f21f4a21e6ad5e882ff2e67a69fb325ccd54112dff4fcf666419edc295ae7e0aa46ce400c4e5642d04d5fd5f2f70
+  checksum: 10c0/82ba1e9a6e103f7abce1060780e471d1b04bf4779efb9c6692b2598deb6daad8a556a6bb969ee0db3aba295be371289d08ad11bf9289b4647c682e25558ea250
   languageName: node
   linkType: hard
 
@@ -5619,7 +5618,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"hasha@npm:5.2.2, hasha@npm:^5.0.0":
+"hasha@npm:^5.0.0":
   version: 5.2.2
   resolution: "hasha@npm:5.2.2"
   dependencies:
