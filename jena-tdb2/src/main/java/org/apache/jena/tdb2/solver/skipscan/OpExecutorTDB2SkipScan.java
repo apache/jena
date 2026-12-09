@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.LongAdder;
 
 import org.apache.jena.atlas.iterator.Iter;
@@ -40,6 +41,7 @@ import org.apache.jena.dboe.base.record.RecordFactory;
 import org.apache.jena.dboe.index.RangeIndex;
 import org.apache.jena.dboe.trans.bplustree.BPlusTree;
 import org.apache.jena.graph.Node;
+import org.apache.jena.query.QueryCancelledException;
 import org.apache.jena.sparql.ARQConstants;
 import org.apache.jena.sparql.algebra.Op;
 import org.apache.jena.sparql.core.Var;
@@ -55,8 +57,8 @@ import org.apache.jena.sparql.engine.iterator.QueryIterNullIterator;
 import org.apache.jena.sparql.engine.iterator.QueryIterPlainWrapper;
 import org.apache.jena.sparql.engine.iterator.QueryIterProject;
 import org.apache.jena.sparql.engine.main.OpExecutor;
-import org.apache.jena.sparql.expr.E_Equals;
 import org.apache.jena.sparql.expr.E_LogicalAnd;
+import org.apache.jena.sparql.expr.E_SameTerm;
 import org.apache.jena.sparql.expr.Expr;
 import org.apache.jena.sparql.expr.ExprVar;
 import org.apache.jena.sparql.util.Context;
@@ -81,13 +83,10 @@ public class OpExecutorTDB2SkipScan {
 
     // The following symbols should only be used for debugging.
 
-    /** Cache of the best candidate indexes for a {@link PatternQuery}'s configuration of constants and variables. */
-    public static final Symbol symSkipScanBestIndexCache = SystemTDB.allocSymbol("skipScanBestIndexCache");
-
     /** Symbol for tracking how often an OpExtSkipScan was executed using the specialized machinery. */
     public static final Symbol symSkipScanOkCounter = SystemTDB.allocSymbol("skipScanOkCounter");
 
-    /** Symbol for tracking how often  an OpExtSkipScan was executed using the conventional machinery. */
+    /** Symbol for tracking how often an OpExtSkipScan was executed using the conventional machinery. */
     public static final Symbol symSkipScanFailoverCounter = SystemTDB.allocSymbol("skipScanFailoverCounter");
 
     public static LongAdder getSkipScanOkCounter(Context cxt) {
@@ -115,8 +114,7 @@ public class OpExecutorTDB2SkipScan {
     public static QueryIterator exec(PatternQuery patternQuery, QueryIterator input, ExecutionContext execCxt, OpExecutor opExecutor) {
         // Set up a cache that maps the cacheKey(queryPattern) to the best index.
         // See PatternQuery.toCacheKey()
-        Map<PatternQuery, SkipScanCandidate> indexCache = execCxt.getContext()
-            .computeIfAbsent(symSkipScanBestIndexCache, sym -> new ConcurrentHashMap<>());
+        Map<PatternQuery, SkipScanCandidate> indexCache = new ConcurrentHashMap<>();
 
         // Get debug counters (may be null)
         LongAdder skipScanOkCounter = getSkipScanOkCounter(execCxt.getContext());
@@ -131,15 +129,28 @@ public class OpExecutorTDB2SkipScan {
     private static QueryIterator exec(PatternQuery patternQuery, Binding binding, ExecutionContext execCxt, OpExecutor opExecutor,
             Map<PatternQuery, SkipScanCandidate> indexCache, LongAdder skipScanOkCounter, LongAdder skipScanFailoverCounter) {
 
+        QueryIterator innerIter = null;
         PatternQuery subst = PatternQuery.substitute(patternQuery, binding);
+        Node[] tuple = subst.tuple();
+        NodeTupleTable table = resolveTable(tuple.length, execCxt);
 
-        PatternQuery cacheKey = PatternQuery.toCacheKey(subst);
-        SkipScanCandidate bestCandidate = indexCache.computeIfAbsent(cacheKey, cq -> {
-            SkipScanCandidate r = findBestCandidate(subst, execCxt);
-            return r;
-        });
+        if (table != null) {
+            TuplePatternSpec lookup = TuplePatternSpec.create(tuple, patternQuery.project());
 
-        QueryIterator innerIter = tryExec(subst, execCxt, bestCandidate);
+            PatternQuery cacheKey = PatternQuery.toCacheKey(subst);
+            SkipScanCandidate bestCandidate = indexCache.computeIfAbsent(cacheKey, cq -> {
+                SkipScanCandidate best = findBestCandidate(table, lookup);
+                return best;
+            });
+
+            if (bestCandidate != null) {
+                if (logger.isDebugEnabled()) {
+                    logger.debug("Best matching index: " + (bestCandidate == null ? null : bestCandidate.index()));
+                }
+
+                innerIter = execCandidate(table, subst.distinct(), lookup, bestCandidate, execCxt);
+            }
+        }
 
         if (innerIter != null) {
             if (skipScanOkCounter != null) {
@@ -168,33 +179,40 @@ public class OpExecutorTDB2SkipScan {
     }
 
     /** Computes the list of skip scan candidates and returns the first (=best) item. Returns null if no suitable skip scan candidate exists. */
-    public static SkipScanCandidate findBestCandidate(PatternQuery patternQuery, ExecutionContext execCxt) {
-        Node[] tuple = patternQuery.tuple();
-        NodeTupleTable table = resolveTable(tuple.length, execCxt);
-        TuplePatternSpec lookup = TuplePatternSpec.create(tuple, patternQuery.project());
-        List<SkipScanCandidate> candidates = planCandidates(table, lookup);
-        SkipScanCandidate best = pickBest(candidates);
-        return best;
-    }
-
-    public static QueryIterator tryExec(PatternQuery patternQuery, ExecutionContext execCxt, SkipScanCandidate candidate) {
-        Node[] tuple = patternQuery.tuple();
-        NodeTupleTable table = resolveTable(tuple.length, execCxt);
-        TuplePatternSpec lookup = TuplePatternSpec.create(tuple, patternQuery.project());
-        return tryExec(table, patternQuery.distinct(), lookup, execCxt, candidate);
-    }
-
-    public static QueryIterator tryExec(NodeTupleTable nodeTupleTable, boolean distinct, TuplePatternSpec lookup, ExecutionContext execCxt, SkipScanCandidate best) {
-        // In the end we must build a tuple with the constants
-        if (logger.isDebugEnabled()) {
-            logger.debug("Best matching index: " + (best == null ? null : best.index()));
-        }
-
-        if (best == null) {
-            return null;
-        }
-        return execCandidate(nodeTupleTable, distinct, lookup, best, execCxt);
-    }
+//    public static SkipScanCandidate findBestCandidate(PatternQuery patternQuery, ExecutionContext execCxt) {
+//        SkipScanCandidate best = null;
+//        Node[] tuple = patternQuery.tuple();
+//        NodeTupleTable table = resolveTable(tuple.length, execCxt);
+//        if (table != null) {
+//            TuplePatternSpec lookup = TuplePatternSpec.create(tuple, patternQuery.project());
+//            List<SkipScanCandidate> candidates = planCandidates(table, lookup);
+//            best = pickBest(candidates);
+//        }
+//        return best;
+//    }
+//
+//    public static QueryIterator tryExec(PatternQuery patternQuery, ExecutionContext execCxt, SkipScanCandidate candidate) {
+//        Node[] tuple = patternQuery.tuple();
+//        NodeTupleTable table = resolveTable(tuple.length, execCxt);
+//        QueryIterator result = null;
+//        if (table != null) {
+//            TuplePatternSpec lookup = TuplePatternSpec.create(tuple, patternQuery.project());
+//            result = tryExec(table, patternQuery.distinct(), lookup, execCxt, candidate);
+//        }
+//        return result;
+//    }
+//
+//    public static QueryIterator tryExec(NodeTupleTable nodeTupleTable, boolean distinct, TuplePatternSpec lookup, ExecutionContext execCxt, SkipScanCandidate best) {
+//        // In the end we must build a tuple with the constants
+//        if (logger.isDebugEnabled()) {
+//            logger.debug("Best matching index: " + (best == null ? null : best.index()));
+//        }
+//
+//        if (best == null) {
+//            return null;
+//        }
+//        return execCandidate(nodeTupleTable, distinct, lookup, best, execCxt);
+//    }
 
     /** Computes which index-space columns are needed  Returns null iff tm does not supply all columns referenced by pattern spec.  */
     public static IndexMatch computeIndexMatch(TupleMap tm, TuplePatternSpec patternSpec) {
@@ -271,15 +289,19 @@ public class OpExecutorTDB2SkipScan {
         return new IndexMatch(canDoDirectDistinct, residualColumns, keyLen, valLen);
     }
 
-    /** Resolve the {@link NodeTupleTable} for a pattern of the given tuple length. */
-    // FIXME Relies on prior check to isForTDB!
+    /** Resolve the {@link NodeTupleTable} for a pattern of the given tuple length.
+     *  Returns null if the active graph or dataset in the execution context is incompatible. */
     public static NodeTupleTable resolveTable(int tupleLength, ExecutionContext execCxt) {
         if (tupleLength == 3) {
-            GraphTDB graph = (GraphTDB)execCxt.getActiveGraph();
-            return graph.getNodeTupleTable();
+            if (execCxt.getActiveGraph() instanceof GraphTDB graph) {
+                return graph.getNodeTupleTable();
+            }
+            return null;
         } else if (tupleLength == 4) {
-            DatasetGraphTDB ds = (DatasetGraphTDB)execCxt.getDataset();
-            return ds.getQuadTable().getNodeTupleTable();
+            if (execCxt.getDataset() instanceof DatasetGraphTDB ds) {
+                return ds.getQuadTable().getNodeTupleTable();
+            }
+            return null;
         } else {
             throw new IllegalArgumentException("Unexpected tuple length: " + tupleLength);
         }
@@ -305,6 +327,12 @@ public class OpExecutorTDB2SkipScan {
             }
         }
         return candidates;
+    }
+
+    public static SkipScanCandidate findBestCandidate(NodeTupleTable nodeTupleTable, TuplePatternSpec lookup) {
+        List<SkipScanCandidate> candidates = planCandidates(nodeTupleTable, lookup);
+        SkipScanCandidate best = pickBest(candidates);
+        return best;
     }
 
     /** Plan execution of the pattern against the index. Returns null if the index is unsuitable. */
@@ -365,7 +393,6 @@ public class OpExecutorTDB2SkipScan {
     }
 
     /** Actual execution. Never returns null. */
-    @SuppressWarnings("removal")
     public static QueryIterator exec(TupleIndex tupleIndex, NodeTable nodeTable, List<Var> projectVars, IndexMap map, ExecutionContext execCxt) {
         // Cast validity of the arguments is assumed to be ensured!
         TupleIndexRecord tupleIndexRecord = (TupleIndexRecord)tupleIndex;
@@ -379,7 +406,6 @@ public class OpExecutorTDB2SkipScan {
         Record minRecord = record(rf, pattern, false);
         Record maxRecord = record(rf, pattern, true);
 
-        // VarMap[] proj = map.proj;
         ValueFilter<NodeId>[] residualConditions = map.residualConditions();
         EqualityLink[] equalityLinks = map.equalityLinks();
 
@@ -416,7 +442,7 @@ public class OpExecutorTDB2SkipScan {
                 Var extraVar = va.allocVar();
                 finalProjTmp[i++] = new VarMap(secondaryIdx, extraVar);
 
-                Expr contrib = new E_Equals(new ExprVar(primaryVar), new ExprVar(extraVar));
+                Expr contrib = new E_SameTerm(new ExprVar(primaryVar), new ExprVar(extraVar));
                 filterExpr = logicalAnd(filterExpr, contrib);
             }
             finalProj = Arrays.copyOf(finalProjTmp, i);
@@ -428,7 +454,8 @@ public class OpExecutorTDB2SkipScan {
         // Filter by recheck conditions first.
         if (residualConditions != null) {
             recordIt = Iter.filter(recordIt, record -> {
-                execCxt.checkCancelSignal();
+                // Ensure cancelability especially if no residual filter condition is ever satisfied.
+                checkCancelSignal(execCxt);
 
                 byte[] recordKey = record.getKey();
                 for (int i = 0; i < residualConditions.length; ++i) {
@@ -466,6 +493,12 @@ public class OpExecutorTDB2SkipScan {
         }
 
         return qIter;
+    }
+
+    private static void checkCancelSignal(ExecutionContext execCxt) {
+        AtomicBoolean cancelSignal = execCxt.getCancelSignal();
+        if ( cancelSignal != null && cancelSignal.get() )
+            throw new QueryCancelledException();
     }
 
     /**

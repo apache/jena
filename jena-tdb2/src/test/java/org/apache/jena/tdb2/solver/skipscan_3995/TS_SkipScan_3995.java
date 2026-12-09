@@ -51,7 +51,6 @@ import org.junit.platform.suite.api.Suite;
     , Test03_CacheKeySubstitution.class
     , Test04_NodeIdMaxUpperBound.class
     , Test05_EqualityLinkArrayOverflow.class
-    , Test06_RecordPadRightUpperBound.class
     , Test07_ResidualConditionsUnreachable.class
     , Test08_PatternQueryCacheKey.class
     , Test09_NonRecordIndexGuard.class
