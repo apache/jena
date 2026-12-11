@@ -23,6 +23,9 @@ package org.apache.jena.fuseki.main;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.fail;
+
+import java.io.IOException;
 
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
@@ -33,8 +36,11 @@ import org.apache.jena.fuseki.Fuseki;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.http.HttpRDF;
 import org.apache.jena.rdfconnection.RDFConnection;
+import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFDataMgr;
+import org.apache.jena.riot.RDFParser;
 import org.apache.jena.shacl.ValidationReport;
+import org.apache.jena.util.FileUtils;
 
 @TestMethodOrder(MethodOrderer.MethodName.class)
 public class TestFusekiShaclValidation {
@@ -203,10 +209,39 @@ public class TestFusekiShaclValidation {
 
     @Test
     public void shacl_SERVICE_not_included() {
-        LogCtl.withLevel(Fuseki.actionLog, "FATAL", ()->{
+        execExpect400("shapes-service.ttl");
+    }
+
+    @Test
+    public void shacl_bind_service() {
+        execExpect400("shapes-bind-service.ttl");
+    }
+
+    @Test
+    public void shacl_filter_service() {
+        execExpect400("shapes-filter-service.ttl");
+    }
+
+    @Test
+    public void shacl_subquery_service() {
+        execExpect400("shapes-subquery-service.ttl");
+    }
+
+    @Test
+    public void shacl_subquery_filter_service() {
+        execExpect400("shapes-subquery-filter-service.ttl");
+    }
+
+    @Test
+    public void shacl_exists_service() {
+        execExpect400("shapes-exists-service.ttl");
+    }
+
+    private void execExpect400(String filename) {
+        LogCtl.withLevel(Fuseki.actionLog, "TRACE", ()->{
             withServer((datasetURL)->{
                 FusekiTestLib.expect400(()->{
-                    validateReport(datasetURL+"/shacl?default", DIR+"shapes-service.ttl");
+                    validateReportRemote(datasetURL+"/shacl?default", datasetURL, DIR+filename);
                 });
             });
         });
@@ -219,6 +254,26 @@ public class TestFusekiShaclValidation {
                 validateReport(datasetURL+"/shacl?default", DIR+"shapes-no-service.ttl");
         });
     }
+
+    private static ValidationReport validateReportRemote(String url, String datasetURL, String shapesFile) {
+        // Change the SHACL file to include the URL of the endpoint as the target of SERVICE
+        // The endpoint include the port so it changes with the server created.
+        String contents;
+        try {
+            contents = FileUtils.readWholeFileAsUTF8(shapesFile);
+        } catch (IOException e) {
+            e.printStackTrace();
+            fail("Can't read file "+shapesFile);
+            contents = null;
+        }
+
+        contents = contents.replace(":remote", "<"+datasetURL+">");
+
+        Graph shapesGraph = RDFParser.fromString(contents, Lang.TTL).toGraph();
+        Graph responseGraph = HttpRDF.httpPostGraphRtn(url, shapesGraph);
+        return ValidationReport.fromGraph(responseGraph);
+    }
+
 
     private static ValidationReport validateReport(String url, String shapesFile) {
         Graph shapesGraph = RDFDataMgr.loadGraph(shapesFile);

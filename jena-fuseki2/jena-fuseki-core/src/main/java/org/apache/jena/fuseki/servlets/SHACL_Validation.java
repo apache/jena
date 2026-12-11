@@ -42,10 +42,7 @@ import org.apache.jena.shacl.Shapes;
 import org.apache.jena.shacl.ValidationReport;
 import org.apache.jena.shacl.lib.ShLib;
 import org.apache.jena.shacl.vocabulary.SHACL;
-import org.apache.jena.sparql.syntax.ElementService;
-import org.apache.jena.sparql.syntax.ElementVisitor;
-import org.apache.jena.sparql.syntax.ElementVisitorBase;
-import org.apache.jena.sparql.syntax.ElementWalker;
+import org.apache.jena.sparql.syntax.*;
 import org.apache.jena.system.G;
 import org.apache.jena.vocabulary.OWL1;
 import org.apache.jena.web.HttpSC;
@@ -173,9 +170,8 @@ public class SHACL_Validation extends BaseActionREST { //ActionREST {
             });
     }
 
-    static void checkForService(Query query) {
-        //private static
-        ElementWalker.walk(query.getQueryPattern(), eltCheckServiceVisitor);
+    private static void checkForService(Query query) {
+        ElementExpressionWalker.walk(query, eltCheckServiceVisitor);
     }
 
     private static ElementVisitor eltCheckServiceVisitor = new ElementVisitorBase() {
