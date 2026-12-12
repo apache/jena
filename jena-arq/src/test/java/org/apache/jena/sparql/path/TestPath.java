@@ -257,6 +257,38 @@ public class TestPath
     @Test public void path_33()   { test(graph3, n1,   ":p*",       n1,n2,n3,n4); }
     @Test public void path_34()   { test(graph3, n1,   ":p+",       n2,n3,n4); }
 
+    @Test
+    public void ungroundedInverseSequenceAlternative() {
+        testUngroundedInverseSequence("^(:p/:q)|:r");
+    }
+
+    @Test
+    public void ungroundedInverseSequenceAlternativeReversed() {
+        testUngroundedInverseSequence(":r|^(:p/:q)");
+    }
+
+    @Test
+    public void ungroundedNestedInverseSequenceAlternative() {
+        testUngroundedInverseSequence("^(:p/^(^:q))|:r");
+    }
+
+    private static void testUngroundedInverseSequence(String pathStr) {
+        Graph graph = GraphFactory.createDefaultGraph();
+        graph.add(Triple.create(n1, p, n2));
+        graph.add(Triple.create(n2, q, n3));
+        Node r = NodeFactory.createURI("http://example/r");
+        graph.add(Triple.create(n4, r, n5));
+        Path path = PathParser.parse(pathStr, pmap);
+        Var x = Var.alloc("x");
+        Var y = Var.alloc("y");
+        QueryIterator qIter = PathLib.execTriplePath(BindingFactory.root(), x, path, y,
+                                                   ExecutionContext.createForGraph(graph));
+        List<Binding> results = Iter.toList(qIter);
+        List<Binding> expected = List.of(BindingFactory.binding(x, n3, y, n1),
+                                        BindingFactory.binding(x, n4, y, n5));
+        assertTrue(equalsUnordered(expected, results), () -> "expected:" + expected + ", got:" + results);
+    }
+
 
     private static List<Binding> eval(Graph graph, String start$, String pathStr, String finish$) {
         return eval(graph, SSE.parseNode(start$, pmap), pathStr, SSE.parseNode(finish$, pmap));

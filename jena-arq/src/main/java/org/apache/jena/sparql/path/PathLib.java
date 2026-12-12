@@ -239,8 +239,8 @@ public class PathLib
             Path subPath = ((P_Inverse)path).getSubPath();
             return calcStartingSet(graph, subPath, !forwards, execCxt);
         } else if ( path instanceof P_Seq ) {
-            // path1 / path2 :: try the first step.
-            Path subPath = ((P_Seq)path).getLeft();
+            // path1 / path2 :: start at the end from which the path is traversed.
+            Path subPath = forwards ? ((P_Seq)path).getLeft() : ((P_Seq)path).getRight();
             return calcStartingSet(graph, subPath, forwards, execCxt);
         } else if (path instanceof P_Alt ) {
             // path1 | path2 :: Combine both sides - must work for both sides of the "alt"
