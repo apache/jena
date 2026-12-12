@@ -476,17 +476,27 @@ public class XSDFuncOp
     // The following function 'roundXpath3' implements the definition for "fn:round" in F&O v3.
     // This is different to the "fn:round" in F&O v2.
     // SPARQL 1.1 references F&O v2.
-    private static BigDecimal roundDecimalValue(BigDecimal dec, int precision, boolean isHalfToEven)
+    private static BigDecimal roundDecimalValue(BigDecimal dec, BigInteger precision, boolean isHalfToEven)
     {
-        if(isHalfToEven){
-            return dec.setScale(precision, RoundingMode.HALF_EVEN);
+        if ( precision.signum() >= 0 ) {
+            if ( precision.compareTo(BigInteger.valueOf(dec.scale())) >= 0 )
+                return dec;
+        } else {
+            // Rounding to a power of ten above the value's integer digits gives zero.
+            long integerDigits = (long)dec.precision() - dec.scale();
+            if ( precision.negate().compareTo(BigInteger.valueOf(integerDigits)) > 0 )
+                return BigDecimal.ZERO;
         }
-        else {
+        // Here the precision is within range intValueExact throws rather than silently truncating.
+        int p = precision.intValueExact();
+        if ( isHalfToEven ) {
+            return dec.setScale(p, RoundingMode.HALF_EVEN);
+        } else {
             int sgn = dec.signum();
-            if (sgn < 0)
-                return dec.setScale(precision, RoundingMode.HALF_DOWN);
+            if ( sgn < 0 )
+                return dec.setScale(p, RoundingMode.HALF_DOWN);
             else
-                return dec.setScale(precision, RoundingMode.HALF_UP);
+                return dec.setScale(p, RoundingMode.HALF_UP);
         }
     }
 
@@ -494,19 +504,18 @@ public class XSDFuncOp
         if(!precision.isInteger()){
             throw new ExprEvalTypeException("The precision for rounding should be an integer");
         }
-        int precisionInt = precision.getInteger().intValue();
         String fName = isHalfEven ? "round-half-to-even" : "round";
         switch (classifyNumeric(fName, v)) {
             case OP_INTEGER :
-                BigDecimal decFromInt = roundDecimalValue(new BigDecimal(v.getInteger()),precisionInt,isHalfEven);
+                BigDecimal decFromInt = roundDecimalValue(new BigDecimal(v.getInteger()),precision.getInteger(),isHalfEven);
                 return NodeValue.makeInteger(decFromInt.toBigIntegerExact());
             case OP_DECIMAL :
-                return NodeValue.makeDecimal(roundDecimalValue(v.getDecimal(),precisionInt,isHalfEven));
+                return NodeValue.makeDecimal(roundDecimalValue(v.getDecimal(),precision.getInteger(),isHalfEven));
             case OP_FLOAT :
-                BigDecimal decFromFloat = roundDecimalValue(new BigDecimal(v.getFloat()),precisionInt,isHalfEven);
+                BigDecimal decFromFloat = roundDecimalValue(new BigDecimal(v.getFloat()),precision.getInteger(),isHalfEven);
                 return NodeValue.makeFloat(decFromFloat.floatValue());
             case OP_DOUBLE :
-                BigDecimal decFromDouble = roundDecimalValue(new BigDecimal(v.getDouble()),precisionInt,isHalfEven);
+                BigDecimal decFromDouble = roundDecimalValue(new BigDecimal(v.getDouble()),precision.getInteger(),isHalfEven);
                 return NodeValue.makeDouble(decFromDouble.doubleValue());
             default :
                 throw new ARQInternalErrorException("Unrecognized numeric operation : " + v);
