@@ -66,6 +66,13 @@ public class JoinClassifier
         if ( right instanceof OpTopN )      return false ;
         if ( right instanceof OpOrder )     return false ;
 
+        // A DISTINCT/REDUCED modifier on the RHS applies to the RHS's own
+        // solutions. Linear execution feeds the LHS rows into it, so the
+        // modifier would deduplicate across the join product and drop
+        // legitimate duplicates from the LHS (GH-4496).
+        if ( right instanceof OpDistinct || right instanceof OpReduced )
+            return false ;
+
         // Lateral is different.
         if ( right instanceof OpLateral )   return false ;
 
@@ -246,7 +253,10 @@ public class JoinClassifier
     private static boolean safeModifier(Op op) {
         if ( !(op instanceof OpModifier) )
             return false ;
-        return op instanceof OpDistinct || op instanceof OpReduced || op instanceof OpProject || op instanceof OpList ;
+        // OpDistinct and OpReduced are deliberately absent: a linear join
+        // feeds the left rows into the right side, so their deduplication
+        // must not see the join product (GH-4496).
+        return op instanceof OpProject || op instanceof OpList ;
     }
 
     /** Enumeration of the primitive op types in the SPARQL algebra. */
