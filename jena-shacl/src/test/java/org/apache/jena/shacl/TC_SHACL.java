@@ -34,6 +34,7 @@ import org.apache.jena.shacl.tests.std.TS_StdSHACL;
 @Suite
 @SelectClasses({
     TestValidationReport.class
+    , TestClosedConstraint.class
     , TestImports.class
     , TestValidationListener.class
 
