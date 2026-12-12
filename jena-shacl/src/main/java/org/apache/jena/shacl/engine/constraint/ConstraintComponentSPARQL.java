@@ -64,6 +64,15 @@ public class ConstraintComponentSPARQL implements Constraint {
 
     @Override
     public void validatePropertyShape(ValidationContext vCxt, Graph data, Shape shape, Node focusNode, Path path, Set<Node> valueNodes) {
+        if ( query.isSelectType() ) {
+            // SHACL 6.3.2: a SELECT-based validator (sh:propertyValidator) is evaluated
+            // once per focus node, with $this pre-bound and $PATH substituted.
+            // ASK-based validators (sh:validator) are evaluated once per value node.
+            SparqlValidation.validate(vCxt, data, shape, focusNode, path, null, query, parameterMap,
+                                      sparqlConstraintComponent.getMessage(),
+                                      new ReportConstraint(sparqlConstraintComponent.getReportComponent()));
+            return;
+        }
         valueNodes.forEach(vn->
                 SparqlValidation.validate(vCxt, data, shape, focusNode, path, vn, query, parameterMap,
                                           sparqlConstraintComponent.getMessage(),
