@@ -33,7 +33,7 @@ public class E_LessThanOrEqual extends ExprFunction2 {
 
     @Override
     public NodeValue eval(NodeValue x, NodeValue y) {
-        int r = NodeValue.compare(x, y);
+        int r = NodeValue.compareForOperator(x, y);
         return NodeValue.booleanReturn(r == Expr.CMP_LESS || r == Expr.CMP_EQUAL);
     }
 
