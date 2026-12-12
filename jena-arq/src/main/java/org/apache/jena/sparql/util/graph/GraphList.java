@@ -36,9 +36,16 @@ import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.graph.Triple;
 import org.apache.jena.sparql.core.BasicPattern;
 import org.apache.jena.sparql.vocabulary.ListPFunction;
+import org.apache.jena.system.RDFDataException;
 import org.apache.jena.util.iterator.NiceIterator;
 import org.apache.jena.vocabulary.RDF;
 
+/**
+ * Legacy support for RDF collections.
+ *
+ * @deprecated Use {@link org.apache.jena.system.GList}; this class remains for source compatibility.
+ */
+@Deprecated
 // Support function for RDF collections (graph level)
 
 public class GraphList
@@ -53,7 +60,10 @@ public class GraphList
         if ( !isListNode(gnode) )
             return;
 
+        Set<Node> visited = new HashSet<>();
         while (!listEnd(gnode)) {
+            if ( !visited.add(gnode.node) )
+                throw new RDFDataException("Cyclic list: " + gnode.node);
             Node n = car(gnode);
             if ( n != null )
                 acc.add(n);
