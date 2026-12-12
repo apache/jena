@@ -16,7 +16,7 @@
    KIND, either express or implied.  See the License for the
    specific language governing permissions and limitations
    under the License.
-    
+
      SPDX-License-Identifier: Apache-2.0
 -->
 
@@ -130,7 +130,7 @@
 
     <dependency>
       <groupId>org.apache.commons</groupId>
-      <artifactId>commons-math4-legacy</artifactId>
+      <artifactId>commons-numbers-combinatorics</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>

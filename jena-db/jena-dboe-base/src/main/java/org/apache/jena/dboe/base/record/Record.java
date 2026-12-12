@@ -24,6 +24,7 @@ package org.apache.jena.dboe.base.record;
 import static java.lang.String.format;
 
 import java.util.Arrays;
+import java.util.Objects;
 
 import org.apache.jena.atlas.lib.Bytes;
 import org.apache.jena.dboe.sys.SystemIndex;
@@ -166,5 +167,28 @@ public class Record //implements Comparable<Record>
                 return false;
         }
         return true;
+    }
+
+    /**
+     * Return a new record with the key increased by 1.
+     * In case of overflow, the result is null.
+     */
+    public static Record incrementKeyOrNull(Record record) {
+        Objects.requireNonNull(record);
+        byte[] keyBytes = incrementByteArray(record.getKey().clone());
+        return keyBytes == null ? null : new Record(keyBytes, record.getValue());
+    }
+
+    private static byte[] incrementByteArray(byte[] array) {
+        // Loop from the rightmost (least significant) byte to the left
+        for (int i = array.length - 1; i >= 0; i--) {
+            array[i]++;
+            // If it didn't roll over to 0, no carry is needed; we are done
+            if (array[i] != 0) {
+                return array;
+            }
+        }
+        // If we reach here, the entire array overflowed (e.g., [255, 255] -> [0, 0])
+        return null;
     }
 }

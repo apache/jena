@@ -423,6 +423,18 @@ public class OpExecutor {
     }
 
     protected QueryIterator execute(OpDistinct opDistinct, QueryIterator input) {
+        // Preserve root execution: projection must not merge initial bindings
+        // into the projected query results.
+        if ( input instanceof QueryIterRoot )
+            return executeDistinct(opDistinct, input);
+
+        // A linearized join supplies the outer bindings as input. DISTINCT
+        // applies separately to each occurrence, preserving outer multiplicity.
+        return QueryIter.flatMap(input, binding ->
+            executeDistinct(opDistinct, QueryIterSingleton.create(binding, execCxt)), execCxt);
+    }
+
+    private QueryIterator executeDistinct(OpDistinct opDistinct, QueryIterator input) {
         QueryIterator qIter = exec(opDistinct.getSubOp(), input);
         List<SortCondition> conditions = null;
         if ( opDistinct.getSubOp() instanceof OpOrder ) {
