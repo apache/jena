@@ -25,6 +25,7 @@ import org.junit.platform.suite.api.SelectClasses;
 import org.junit.platform.suite.api.Suite;
 
 import org.apache.jena.shacl.compact.TS_Compact;
+import org.apache.jena.shacl.tests.TestImplicitClassTargets;
 import org.apache.jena.shacl.tests.TestImports;
 import org.apache.jena.shacl.tests.TestValidationListener;
 import org.apache.jena.shacl.tests.TestValidationReport;
@@ -34,6 +35,7 @@ import org.apache.jena.shacl.tests.std.TS_StdSHACL;
 @Suite
 @SelectClasses({
     TestValidationReport.class
+    , TestImplicitClassTargets.class
     , TestImports.class
     , TestValidationListener.class
 
