@@ -238,7 +238,7 @@ public class TestFusekiShaclValidation {
     }
 
     private void execExpect400(String filename) {
-        LogCtl.withLevel(Fuseki.actionLog, "TRACE", ()->{
+        LogCtl.withLevel(Fuseki.actionLog, "FATAL", ()->{
             withServer((datasetURL)->{
                 FusekiTestLib.expect400(()->{
                     validateReportRemote(datasetURL+"/shacl?default", datasetURL, DIR+filename);
