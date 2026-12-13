@@ -278,6 +278,14 @@ public class TestXSDFuncOp {
         assertEquals(12.5d, r.getDecimal().doubleValue(), accuracyExact_D, "Wrong result");
     }
 
+    @Test public void testDivideByZeroDecimalWithScale() {
+        NodeValue nv1 = NodeValue.makeDecimal("1.0");
+        for ( String zero : new String[] { "0.0", "0.00", "-0.0" } ) {
+            NodeValue nv2 = NodeValue.makeDecimal(zero);
+            assertThrows(ExprEvalException.class, ()->XSDFuncOp.numDivide(nv1, nv2), "divisor " + zero);
+        }
+    }
+
     private static String divideDecimal(String v1, String v2, String v3) {
         NodeValue nv1 = NodeValue.makeDecimal(v1);
         NodeValue nv2 = NodeValue.makeDecimal(v2);
