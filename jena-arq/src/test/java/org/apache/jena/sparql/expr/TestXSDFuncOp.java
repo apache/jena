@@ -360,6 +360,17 @@ public class TestXSDFuncOp {
         assertThrows(ExprEvalException.class, ()->XSDFuncOp.numDivide(nv1, nv2));
     }
 
+    // GH-4539: a decimal zero with a scale (0.0, 0.00) is still a divide by zero;
+    // it must raise ExprEvalException, not a raw ArithmeticException.
+    @Test
+    public void testDivideByZeroDecimalWithScale() {
+        NodeValue nv1 = NodeValue.makeDecimal("1.0");
+        for ( String zero : new String[] { "0.0", "0.00", "-0.0" } ) {
+            NodeValue nv2 = NodeValue.makeDecimal(zero);
+            assertThrows(ExprEvalException.class, ()->XSDFuncOp.numDivide(nv1, nv2), "divisor " + zero);
+        }
+    }
+
     @Test public void testSubtractDoubleDecimal() {
         NodeValue nv1 = NodeValue.makeDouble(4.5);
         NodeValue nv2 = NodeValue.makeDecimal(3.5);

@@ -182,7 +182,8 @@ public class XSDFuncOp
     }
 
     private static NodeValue decimalDivide(BigDecimal d1, BigDecimal d2) {
-        if ( d2.equals(BigDecimal.ZERO) )
+        // signum() is scale-independent: equals(BigDecimal.ZERO) only matches scale 0, so 0.0 would slip through
+        if ( d2.signum() == 0 )
             throw new ExprEvalException("Divide by zero in decimal divide");
         BigDecimal d3;
         try {
