@@ -42,19 +42,19 @@ public class LibTest {
 
     static void test(String exprStr, NodeValue result) {
         Expr expr = ExprUtils.parse(exprStr);
-        NodeValue r = expr.eval(null, LibTestExpr.createTest());
+        NodeValue r = expr.eval(null, LibTestExpr.createTestEnv());
         assertEquals(result, r);
     }
 
     static void test(String exprStr, String exprStrExpected) {
         Expr expr = ExprUtils.parse(exprStrExpected);
-        NodeValue rExpected = expr.eval(null, LibTestExpr.createTest());
+        NodeValue rExpected = expr.eval(null, LibTestExpr.createTestEnv());
         test(exprStr, rExpected);
     }
     
     static void test(String exprStr, Predicate<NodeValue> test) {
         Expr expr = ExprUtils.parse(exprStr);
-        NodeValue r = expr.eval(null, LibTestExpr.createTest());
+        NodeValue r = expr.eval(null, LibTestExpr.createTestEnv());
         assertTrue(test.test(r), exprStr);
     }
 }

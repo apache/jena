@@ -120,7 +120,7 @@ public class TestFunctions
         // JVM default timezone.
         String exprStr = "afn:sprintf('%1$tm %1$te,%1$tY', "+NodeValue.makeDateTime(nodeStr).toString()+")";
         Expr expr = ExprUtils.parse(exprStr);
-        NodeValue r = expr.eval(null, LibTestExpr.createTest());
+        NodeValue r = expr.eval(null, LibTestExpr.createTestEnv());
         assertTrue(r.isString());
         String s = r.getString();
         // Parse the date
@@ -142,7 +142,7 @@ public class TestFunctions
     private static void test_exprSprintf_tz_possibilites(String nodeStr, String... possible) {
         String exprStr = "afn:sprintf('%1$tm %1$te,%1$tY', "+NodeValue.makeDateTime(nodeStr).toString()+")";
         Expr expr = ExprUtils.parse(exprStr);
-        NodeValue r = expr.eval(null, LibTestExpr.createTest());
+        NodeValue r = expr.eval(null, LibTestExpr.createTestEnv());
         assertTrue(r.isString());
         String s = r.getString();
         // Timezones! The locale data can be -1, 0, +1 from the Z day.
@@ -281,26 +281,26 @@ public class TestFunctions
 
     private void test(String exprStr, NodeValue result) {
         Expr expr = ExprUtils.parse(exprStr);
-        NodeValue r = expr.eval(null, LibTestExpr.createTest());
+        NodeValue r = expr.eval(null, LibTestExpr.createTestEnv());
         assertEquals(result, r);
     }
 
     private void test(String exprStr, Predicate<NodeValue> test) {
         Expr expr = ExprUtils.parse(exprStr);
-        NodeValue r = expr.eval(null, LibTestExpr.createTest());
+        NodeValue r = expr.eval(null, LibTestExpr.createTestEnv());
         assertTrue(test.test(r), "Input="+exprStr);
     }
 
     private void testEqual(String exprStr, String exprStrExpected) {
         Expr expr = ExprUtils.parse(exprStrExpected);
-        NodeValue rExpected = expr.eval(null, LibTestExpr.createTest());
+        NodeValue rExpected = expr.eval(null, LibTestExpr.createTestEnv());
         test(exprStr, rExpected);
     }
 
     private ExprEvalException testEvalException(String exprStr) {
         Expr expr = ExprUtils.parse(exprStr);
         try {
-            NodeValue r = expr.eval(null, LibTestExpr.createTest());
+            NodeValue r = expr.eval(null, LibTestExpr.createTestEnv());
             fail("No exception raised");
             return null;
         }

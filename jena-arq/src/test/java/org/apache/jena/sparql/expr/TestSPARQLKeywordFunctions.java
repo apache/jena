@@ -715,6 +715,6 @@ public class TestSPARQLKeywordFunctions
 
     private void testEvalException(String exprStr) {
         Expr expr = ExprUtils.parse(exprStr);
-        assertThrows(ExprEvalException.class,()->expr.eval(null, LibTestExpr.createTest()));
+        assertThrows(ExprEvalException.class,()->expr.eval(null, LibTestExpr.createTestEnv()));
     }
 }

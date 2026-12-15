@@ -555,7 +555,7 @@ public class TestExpressions
         NodeValue v = expr.eval(binding, env);
     }
 
-    // Evaluate and test against an SSEw-rriter expected value
+    // Evaluate and test for node equality against an SSE-writer syntax expected value
     private static void testEval(String string, String expectedStr) {
         Expr expr = parseToEnd(string);
         Binding binding = BindingFactory.empty();
@@ -564,7 +564,6 @@ public class TestExpressions
         NodeValue expected = SSE.parseNodeValue(expectedStr);
         assertEquals(expected, actual);
     }
-
 
     // All value testing should be parseToEnd
     private static void testNumeric(String string, int i) {
