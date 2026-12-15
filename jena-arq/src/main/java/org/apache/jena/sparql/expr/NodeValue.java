@@ -449,14 +449,13 @@ public abstract class NodeValue extends ExprNode
     // compare
 
     /** Compare by value (and only value) if possible.
-     *  Supports &lt;, &lt;=, &gt;, &gt;= but not = nor != (which are sameValueAs and notSameValueAs)
+     *  Supports &lt;, &lt;=, &gt;, &gt;=,  but not = nor != (which are sameValueAs and notSameValueAs)
      * @param nv1
      * @param nv2
      * @return Expr.CMP_LESS(-1), Expr.CMP_EQUAL(0) or Expr.CMP_GREATER(+1)
      * @throws ExprNotComparableException for Expr.CMP_INDETERMINATE(+2)
      */
     public static int compare(NodeValue nv1, NodeValue nv2) {
-        //return NodeValueCompare.compare(nv1, nv2);
         int x = NVCompare.compareByValue(nv1, nv2);
         if ( x == Expr.CMP_INDETERMINATE || x == Expr.CMP_UNEQUAL )
             throw new ExprNotComparableException(null);
@@ -549,6 +548,19 @@ public abstract class NodeValue extends ExprNode
     public BigDecimal  getDecimal()     { raise(new ExprEvalTypeException("Not a decimal: "+this)); return null; }
     public float       getFloat()       { raise(new ExprEvalTypeException("Not a float: "+this)); return Float.NaN; }
     public double      getDouble()      { raise(new ExprEvalTypeException("Not a double: "+this)); return Double.NaN; }
+
+    /**
+     * Whether the value is a float or double NaN.
+     * Returns false for anything not a double or float.
+     */
+    public static boolean isNaN(NodeValue nv) {
+        if ( nv.isDouble() )
+            return Double.isNaN(nv.getDouble());
+        if ( nv.isFloat() )
+            return Float.isNaN(nv.getFloat());
+        return false;
+    }
+
     // Value representation for all date and time values.
     public XMLGregorianCalendar getDateTime()    { raise(new ExprEvalTypeException("No DateTime value: "+this)); return null; }
     public Duration    getDuration() { raise(new ExprEvalTypeException("Not a duration: "+this)); return null; }
