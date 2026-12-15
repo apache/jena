@@ -894,11 +894,32 @@ public class TestXSDFuncOp {
         assertEquals(r.getFloat(), Double.NEGATIVE_INFINITY);
     }
 
-    @Test public void testRoundLarge() {
-        assertEquals(1e20, XSDFuncOp.round(NodeValue.makeDouble(1e20)).getDouble(), 0d);
-        assertEquals(-1e20, XSDFuncOp.round(NodeValue.makeDouble(-1e20)).getDouble(), 0d);
-        assertEquals(1e10f, XSDFuncOp.round(NodeValue.makeFloat(1e10f)).getFloat(), 0f);
-        assertEquals(-1e10f, XSDFuncOp.round(NodeValue.makeFloat(-1e10f)).getFloat(), 0f);
+    @Test public void testRoundDoubleLarge() {
+        double boundary = 0x1.0p52;
+        // The adjacent non-integral values are half-way cases.
+        assertEquals(boundary, XSDFuncOp.round(NodeValue.makeDouble(Math.nextDown(boundary))).getDouble(), 0d);
+        assertEquals(1d - boundary, XSDFuncOp.round(NodeValue.makeDouble(-Math.nextDown(boundary))).getDouble(), 0d);
+
+        double limit = 0x1.0p63;
+        double[] values = { boundary, Math.nextUp(boundary), Math.nextDown(limit), limit, Math.nextUp(limit), 1e20 };
+        for (double value : values) {
+            assertEquals(value, XSDFuncOp.round(NodeValue.makeDouble(value)).getDouble(), 0d, "Input: " + value);
+            assertEquals(-value, XSDFuncOp.round(NodeValue.makeDouble(-value)).getDouble(), 0d, "Input: " + -value);
+        }
+    }
+
+    @Test public void testRoundFloatLarge() {
+        float boundary = 0x1.0p23f;
+        // The adjacent non-integral values are half-way cases.
+        assertEquals(boundary, XSDFuncOp.round(NodeValue.makeFloat(Math.nextDown(boundary))).getFloat(), 0f);
+        assertEquals(1f - boundary, XSDFuncOp.round(NodeValue.makeFloat(-Math.nextDown(boundary))).getFloat(), 0f);
+
+        float limit = 0x1.0p31f;
+        float[] values = { boundary, Math.nextUp(boundary), Math.nextDown(limit), limit, Math.nextUp(limit), 1e10f };
+        for (float value : values) {
+            assertEquals(value, XSDFuncOp.round(NodeValue.makeFloat(value)).getFloat(), 0f, "Input: " + value);
+            assertEquals(-value, XSDFuncOp.round(NodeValue.makeFloat(-value)).getFloat(), 0f, "Input: " + -value);
+        }
     }
 
     @Test public void testRound1() {
