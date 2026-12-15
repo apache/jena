@@ -97,10 +97,10 @@ public class NodeFunctions {
 
     // -------- sameValue
 
-    /** sameValue as equality */
-    public static boolean sameValue(NodeValue nv1, NodeValue nv2) {
-        return NodeValue.sameValueAs(nv1, nv2);
-    }
+//    /** sameValue as equality */
+//    public static boolean sameValue(NodeValue nv1, NodeValue nv2) {
+//        return NodeValue.sameValueAs(nv1, nv2);
+//    }
 
     /** sameValue as equality */
     public static boolean sameValue(Node node1, Node node2) {
@@ -109,10 +109,10 @@ public class NodeFunctions {
         return NodeValue.sameValueAs(nv1, nv2);
     }
 
-    /** notSameValue as "not value-equals" */
-    public static boolean notSameValue(NodeValue nv1, NodeValue nv2) {
-        return NodeValue.notSameValueAs(nv1, nv2);
-    }
+//    /** notSameValue as "not value-equals" */
+//    public static boolean notSameValue(NodeValue nv1, NodeValue nv2) {
+//        return NodeValue.notSameValueAs(nv1, nv2);
+//    }
 
     /** notSameValue as "not value-equals" */
     public static boolean notSameValue(Node node1, Node node2) {
@@ -123,10 +123,9 @@ public class NodeFunctions {
 
     /**
      * The sameValue function in SPARQL.
-     * NaN's do not follow value-equality.
+     * SameValue(NaN, NaN) is true
      */
     public static NodeValue sameValueFunction(NodeValue x, NodeValue y) {
-        // Case: sameValue("NaN"^^xsd:double, "NaN"^^xsd:float) = true
         if ( isNaN(x) )
             return NodeValue.booleanReturn(isNaN(y));
         else {
@@ -135,17 +134,7 @@ public class NodeFunctions {
                 return NodeValue.FALSE;
         }
 
-        // Case: sameValue("NaN"^^xsd:double, "NaN"^^xsd:float) = false
-        if ( false ) {
-            if ( isDoubleNaN(x) )
-                return NodeValue.booleanReturn(isDoubleNaN(y));
-            if ( isFloatNaN(x) )
-                return NodeValue.booleanReturn(isFloatNaN(y));
-            if (  isNaN(y) )
-                // x is not NaN
-                return NodeValue.FALSE;
-        }
-
+        // Both x and y are not NaN.
         boolean b = NodeValue.sameValueAs(x, y);
         return NodeValue.booleanReturn(b);
     }
@@ -172,7 +161,6 @@ public class NodeFunctions {
         }
         return false;
     }
-
 
     // -------- RDFterm-equals -- raises an exception on "don't know" for literals; no value extensions.
 

@@ -36,9 +36,9 @@ public class E_NotEquals extends ExprFunction2 {
         // Note: notSameValueAs means "known to be different"
         // sameValueAs means "know to be the same value"
         // so they are not opposites
-
-        boolean b = NodeValue.notSameValueAs(x, y);
-        return NodeValue.booleanReturn(b);
+        // ! op:numeric-equals(NaN, NaN) is true
+        boolean b = NVCompare.equalsByValue(x, y);
+        return NodeValue.booleanReturn(!b);
     }
 
     @Override

@@ -52,25 +52,55 @@ class NVCompare {
 
     /**
      * Return true if the two NodeValues are known to be the same value return false
-     * if known to be different values, throw ExprEvalException otherwise
+     * if known to be different values, throw ExprEvalException otherwise.
+     * NB: NaNs are "sane value". op_numeric-equals makes them false.
+     * @see #equalsByValue(NodeValue, NodeValue)
      */
     public static boolean sameValueAs(NodeValue nv1, NodeValue nv2) {
         if ( nv1 == null || nv2 == null )
             throw new ARQInternalErrorException("Attempt to sameValueAs on a null");
 
         if ( nv1.equals(nv2) ) {
-            // Fast path - same RDF term => sameValue (except NaN).
-            if ( nv1.getNode() != null && nv2.getNode() != null && nv1.getNode().equals(nv2.asNode()) )
-                return sameExceptNaN(nv1, nv2);
+            return true;
         }
 
+        if ( isNaN(nv1) && isNaN(nv2) )
+            return true;
+
+        return valueEquals(nv1, nv2);
+    }
+
+    /**
+     * SPARQL SameValue(x,y)
+     * NaNs are the same point in the value space.
+     */
+    public static boolean sameValueFunction(NodeValue nv1, NodeValue nv2) {
+        if ( isNaN(nv1) && isNaN(nv2) )
+            return true;
+        return sameValueAs(nv1, nv2);
+    }
+
+    /**
+     * NaN's and not equal.
+     */
+    public static boolean equalsByValue(NodeValue nv1, NodeValue nv2) {
+        if ( isNaN(nv1) || isNaN(nv2) )
+            return false;
+        return valueEquals(nv1, nv2);
+    }
+
+    /**
+     * Are two NodeValue the equals by value (F&O rules)?
+     * NaNs are not equal.
+     */
+    private static boolean valueEquals(NodeValue nv1, NodeValue nv2) {
         // Special case - date/dateTime comparison is affected by timezones and may
         // be indeterminate based on the value of the dateTime/date.
         ValueSpace compType = NodeValue.classifyValueOp(nv1, nv2);
         switch (compType) {
-            case VSPACE_NUM :
+            case VSPACE_NUM : {
                 return XSDFuncOp.compareNumeric(nv1, nv2) == CMP_EQUAL;
-
+            }
             case VSPACE_DATETIME :
             case VSPACE_DATE :
             case VSPACE_TIME : {
@@ -173,13 +203,13 @@ class NVCompare {
         throw new ARQInternalErrorException("sameValueAs failure " + nv1 + " and " + nv2);
     }
 
-    // When nv1 and nv1 are known to be the sameTerm, including java ==
-    private static boolean sameExceptNaN(NodeValue nv1, NodeValue nv2) {
-        if ( nv1.isDouble() && Double.isNaN(nv1.getDouble()) )
-            return false;
-        if ( nv1.isFloat() && Float.isNaN(nv1.getFloat()) )
-            return false;
-        return true;
+    /** Whether the value is a float or double NaN. */
+    private static boolean isNaN(NodeValue nv) {
+        if ( nv.isDouble() )
+            return Double.isNaN(nv.getDouble());
+        if ( nv.isFloat() )
+            return Float.isNaN(nv.getFloat());
+        return false;
     }
 
     /** Worker for sameAs. */

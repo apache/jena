@@ -92,8 +92,8 @@ public class TestExpressions2
     @Test public void nan_cmp_08()              { eval("'NaN'^^xsd:double = 'NaN'^^xsd:float", false); }
     @Test public void nan_cmp_09()              { eval("'NaN'^^xsd:double != 'NaN'^^xsd:double", true); }
 
-    @Test public void nan_cmp_10()              { eval("SAMEVALUE('NaN'^^xsd:double, 'NaN'^^xsd:double)", true); }
-    @Test public void nan_cmp_11()              { eval("SAMEVALUE('NaN'^^xsd:double, 'NaN'^^xsd:float)", true); }
+    @Test public void nan_samevalue_1()         { eval("SAMEVALUE('NaN'^^xsd:double, 'NaN'^^xsd:double)", true); }
+    @Test public void nan_samevalue_2()        { eval("SAMEVALUE('NaN'^^xsd:double, 'NaN'^^xsd:float)", true); }
 
     @Test public void nan_cmp_20()              { eval("'NaN'^^xsd:double != 1e0", true); }
     @Test public void nan_cmp_21()              { eval("!('NaN'^^xsd:double > 1e0)", true); }

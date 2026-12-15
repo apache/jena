@@ -72,7 +72,7 @@ public abstract class E_OneOfBase extends ExprFunctionN {
         for ( Expr inExpr : possibleValues ) {
             try {
                 NodeValue maybe = inExpr.eval(binding, env);
-                if ( NodeValue.sameValueAs(nv, maybe) )
+                if ( NodeValue.equalsByValue(nv, maybe) )
                     return true;
             } catch (ExprEvalException ex) {
                 error = ex;
