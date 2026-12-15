@@ -54,7 +54,7 @@ public class TestExpressions3
     private static void eval(String string, String bindingStr, boolean expected) {
         Binding binding = binding(bindingStr);
         Expr expr = ExprUtils.parse(string);
-        NodeValue nv = expr.eval(binding, LibTestExpr.createTest());
+        NodeValue nv = expr.eval(binding, LibTestExpr.createTestEnv());
         boolean b = XSDFuncOp.effectiveBooleanValue(nv);
         assertEquals(expected, b, ()->"Input="+string);
     }
@@ -63,7 +63,7 @@ public class TestExpressions3
     private static void evalExpr(String exprString, String bindingStr, boolean expected) {
         Binding binding = binding(bindingStr);
         Expr expr = SSE.parseExpr(exprString);
-        NodeValue nv = expr.eval(binding, LibTestExpr.createTest());
+        NodeValue nv = expr.eval(binding, LibTestExpr.createTestEnv());
         boolean b = XSDFuncOp.effectiveBooleanValue(nv);
         assertEquals(expected, b, ()->"Input="+exprString);
     }

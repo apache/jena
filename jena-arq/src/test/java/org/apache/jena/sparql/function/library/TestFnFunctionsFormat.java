@@ -86,7 +86,7 @@ public class TestFnFunctionsFormat {
 
     private static void testNumberFormat(String expression, String expected) {
         Expr expr = ExprUtils.parse(expression);
-        NodeValue r = expr.eval(null, LibTestExpr.createTest());
+        NodeValue r = expr.eval(null, LibTestExpr.createTestEnv());
         assertTrue(r.isString());
         assertEquals(expected, r.getString());
     }

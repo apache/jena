@@ -520,11 +520,112 @@ public class TestXSDFuncOp {
         assertTrue(x != Expr.CMP_EQUAL, "It's CMP_EQUAL");
     }
 
-    @Test
-    public void testCompare23() {
+    @Test public void testCompare23() {
         NodeValue nv1 = NodeValue.makeNode(NodeFactory.createBlankNode());
         NodeValue nv2 = NodeValue.makeString("5");
         assertThrows(ExprNotComparableException.class, ()->NodeValue.compare(nv1, nv2));
+    }
+
+
+    // NaN cases for operators.
+    // NaN are the "same value" (same:lexicial form, same datatype)
+    // and even same term when both double or both float.
+    // But for operators any operation is false.
+
+    @Test public void testOperatorEqualsNaN_01() {
+        testEval("'NaN'^^xsd:double = 'NaN'^^xsd:double", NodeValue.FALSE);
+    }
+
+    @Test public void testOperatorEqualsNaN_02() {
+        testEval("'NaN'^^xsd:double = 'NaN'^^xsd:float", NodeValue.FALSE);
+    }
+
+    @Test public void testOperatorEqualsNaN_03() {
+        testEval("1.0e0 = 'NaN'^^xsd:float", NodeValue.FALSE);
+    }
+
+    @Test public void testOperatorEqualsNaN_04() {
+        testEval("'NaN'^^xsd:float = 1.0e0", NodeValue.FALSE);
+    }
+
+    @Test public void testOperatorNotEqualsNaN_01() {
+        testEval("'NaN'^^xsd:double != 'NaN'^^xsd:double", NodeValue.TRUE);
+    }
+
+    @Test public void testOperatorNotEqualsNaN_02() {
+        testEval("'NaN'^^xsd:float != 'NaN'^^xsd:double", NodeValue.TRUE);
+    }
+
+    @Test public void testOperatorNotEqualsNaN_03() {
+        testEval("'1'^^xsd:float != 'NaN'^^xsd:float", NodeValue.TRUE);
+    }
+
+    @Test public void testOperatorNotEqualsNaN_04() {
+        testEval("'NaN'^^xsd:float != '1'^^xsd:float", NodeValue.TRUE);
+    }
+
+    @Test public void testOperatorCompareNaN_01() {
+        testEval("'NaN'^^xsd:double < '1'^^xsd:double", NodeValue.FALSE);
+    }
+
+    @Test public void testOperatorCompareNaN_02() {
+        testEval("'1'^^xsd:double > 'NaN'^^xsd:double", NodeValue.FALSE);
+    }
+
+    @Test public void testOperatorCompareNaN_03() {
+        testEval("'NaN'^^xsd:double > '1'^^xsd:double", NodeValue.FALSE);
+    }
+
+    @Test public void testOperatorCompareNaN_04() {
+        testEval("'1'^^xsd:double < 'NaN'^^xsd:double", NodeValue.FALSE);
+    }
+
+    @Test public void testOperatorCompareNaN_06() {
+        testEval("'NaN'^^xsd:double <= '1'^^xsd:double", NodeValue.FALSE);
+    }
+
+    @Test public void testOperatorCompareNaN_07() {
+        testEval("'NaN'^^xsd:double > '1'^^xsd:double", NodeValue.FALSE);
+    }
+
+    @Test public void testOperatorCompareNaN_08() {
+        testEval("'NaN'^^xsd:double >= '1'^^xsd:double", NodeValue.FALSE);
+    }
+
+    // Not the same kind of node.
+
+    @Test public void testDifferentKind_01() {
+        testEval("BNODE() = 'A'^^xsd:string", NodeValue.FALSE);
+    }
+
+    @Test public void testDifferentKind_02() {
+        testEvalNotComparable("BNODE() > 'A'^^xsd:string");
+    }
+
+    @Test public void testDifferentKind_03() {
+        testEvalNotComparable("<ex:uri> <= 'A'^^xsd:string");
+    }
+
+    @Test public void testDifferentKind_04() {
+        testEval("<ex:uri> = 'A'^^xsd:string", NodeValue.FALSE);
+    }
+
+    @Test public void testDifferentKind_05() {
+        testEval("<<( <ex:s> <ex:p> <ex:o> )>> = 'A'^^xsd:string", NodeValue.FALSE);
+    }
+
+    // Literals; known disjoint value spaces.
+
+    @Test public void testKnownDifferent_01() {
+        testEval("'1.0e0'^^xsd:double = 'A'^^xsd:string", NodeValue.FALSE);
+    }
+
+    @Test public void testNotComparable_01() {
+        testEvalNotComparable("'1.0e0'^^xsd:double >= 'A'^^xsd:string");
+    }
+
+    @Test public void testNotComparable_02() {
+        testEvalNotComparable("'1.0e0'^^xsd:double < 'A'^^xsd:string");
     }
 
     @Test public void testSameUnknown_1() {
@@ -547,17 +648,6 @@ public class TestXSDFuncOp {
         // Not value-comparable.
         assertThrows(ExprNotComparableException.class, ()->NodeValue.compare(nv1, nv2));
         //assertEquals(Expr.CMP_UNEQUAL, x);
-    }
-
-    @Test
-    public void testSameUnknown_3() {
-        NodeValue nv1 = NodeValue.makeNode(NodeFactory.createBlankNode());
-        NodeValue nv2 = NodeValue.makeNode(NodeFactory.createURI("test:abc"));
-
-        assertFalse(NodeValue.sameValueAs(nv1, nv2));
-        assertTrue(NodeValue.notSameValueAs(nv1, nv2));
-
-        assertThrows(ExprNotComparableException.class, ()->NodeValue.compare(nv1, nv2));
     }
 
     // ---- sameValueAs -- xsd:dateTime
@@ -735,6 +825,18 @@ public class TestXSDFuncOp {
         if ( x == Expr.CMP_LESS || x == Expr.CMP_GREATER )
             y = -x;
         assertEquals(NodeValue.compare(nv2, nv1), y, "Not symmetric: ("+s1+", "+s2+")");
+    }
+
+    private static void testEval(String exprStr, String exprStrExpected) {
+        LibTestExpr.test(exprStr, exprStrExpected);
+    }
+
+    private static void testEval(String exprStr, NodeValue expected) {
+        LibTestExpr.test(exprStr, expected);
+    }
+
+    private static void testEvalNotComparable(String exprStr) {
+        assertThrows(ExprNotComparableException.class, ()-> LibTestExpr.eval(exprStr));
     }
 
     private static String name(int cmp) {

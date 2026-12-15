@@ -168,7 +168,7 @@ public class TestFnFunctionsString {
     private void testEvalException(String exprStr) {
         Expr expr = ExprUtils.parse(exprStr);
         try {
-            NodeValue r = expr.eval(null, LibTestExpr.createTest());
+            NodeValue r = expr.eval(null, LibTestExpr.createTestEnv());
             fail("No exception raised");
         }
         catch (ExprEvalException ex) {}

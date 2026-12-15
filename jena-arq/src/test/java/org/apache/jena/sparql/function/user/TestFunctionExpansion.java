@@ -337,7 +337,7 @@ public class TestFunctionExpansion {
         f.build("http://example/cube", new ExprList(new NodeValueInteger(2)));
 
         Expr actual = f.getActualExpr();
-        NodeValue result = actual.eval(BindingFactory.empty(), LibTestExpr.createTest());
+        NodeValue result = actual.eval(BindingFactory.empty(), LibTestExpr.createTestEnv());
         assertEquals(8, NodeFactoryExtra.nodeToInt(result.asNode()));
 
         //Change the definition of the function we depend on
@@ -348,7 +348,7 @@ public class TestFunctionExpansion {
         f.build("http://example/cube", new ExprList(new NodeValueInteger(2)));
 
         actual = f.getActualExpr();
-        result = actual.eval(BindingFactory.empty(), LibTestExpr.createTest());
+        result = actual.eval(BindingFactory.empty(), LibTestExpr.createTestEnv());
         assertEquals(8, NodeFactoryExtra.nodeToInt(result.asNode()));
     }
 
