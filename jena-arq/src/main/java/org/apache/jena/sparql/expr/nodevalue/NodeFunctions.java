@@ -97,10 +97,10 @@ public class NodeFunctions {
 
     // -------- sameValue
 
-//    /** sameValue as equality */
-//    public static boolean sameValue(NodeValue nv1, NodeValue nv2) {
-//        return NodeValue.sameValueAs(nv1, nv2);
-//    }
+    /** sameValue as equality */
+    public static boolean sameValue(NodeValue nv1, NodeValue nv2) {
+        return NodeValue.sameValueAs(nv1, nv2);
+    }
 
     /** sameValue as equality */
     public static boolean sameValue(Node node1, Node node2) {
@@ -109,10 +109,10 @@ public class NodeFunctions {
         return NodeValue.sameValueAs(nv1, nv2);
     }
 
-//    /** notSameValue as "not value-equals" */
-//    public static boolean notSameValue(NodeValue nv1, NodeValue nv2) {
-//        return NodeValue.notSameValueAs(nv1, nv2);
-//    }
+    /** notSameValue as "not value-equals" */
+    public static boolean notSameValue(NodeValue nv1, NodeValue nv2) {
+        return NodeValue.notSameValueAs(nv1, nv2);
+    }
 
     /** notSameValue as "not value-equals" */
     public static boolean notSameValue(Node node1, Node node2) {

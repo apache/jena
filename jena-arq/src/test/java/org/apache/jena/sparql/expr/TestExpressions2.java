@@ -93,11 +93,32 @@ public class TestExpressions2
     @Test public void nan_cmp_09()              { eval("'NaN'^^xsd:double != 'NaN'^^xsd:double", true); }
 
     @Test public void nan_samevalue_1()         { eval("SAMEVALUE('NaN'^^xsd:double, 'NaN'^^xsd:double)", true); }
-    @Test public void nan_samevalue_2()        { eval("SAMEVALUE('NaN'^^xsd:double, 'NaN'^^xsd:float)", true); }
+    @Test public void nan_samevalue_2()         { eval("SAMEVALUE('NaN'^^xsd:double, 'NaN'^^xsd:float)", true); }
 
     @Test public void nan_cmp_20()              { eval("'NaN'^^xsd:double != 1e0", true); }
-    @Test public void nan_cmp_21()              { eval("!('NaN'^^xsd:double > 1e0)", true); }
-    @Test public void nan_cmp_22()              { assertThrows(ExprNotComparableException.class, ()-> eval("'NaN'^^xsd:double < 'abc'") ); }
+    @Test public void nan_cmp_21()              { eval("'NaN'^^xsd:double > 1e0", false); }
+    @Test public void nan_cmp_22()              { eval("'NaN'^^xsd:double < 1e0", false); }
+    @Test public void nan_cmp_23()              { eval("1e0 < 'NaN'^^xsd:double", false); }
+    @Test public void nan_cmp_24()              { eval("1e0 > 'NaN'^^xsd:double", false); }
+    @Test public void nan_cmp_25()              { eval("'NaN'^^xsd:double >= 1e0", false); }
+    @Test public void nan_cmp_26()              { eval("'NaN'^^xsd:double <= 1e0", false); }
+    @Test public void nan_cmp_27()              { eval("1e0 <= 'NaN'^^xsd:double", false); }
+    @Test public void nan_cmp_28()              { eval("1e0 >= 'NaN'^^xsd:double", false); }
+    @Test public void nan_cmp_29()              { eval("'NaN'^^xsd:double < 'abc'", false); }
+
+    @Test public void nan_cmp_30()              { eval("'NaN'^^xsd:float != 1e0", true); }
+    @Test public void nan_cmp_31()              { eval("'NaN'^^xsd:float > 1e0", false); }
+    @Test public void nan_cmp_32()              { eval("'NaN'^^xsd:float < 1e0", false); }
+    @Test public void nan_cmp_33()              { eval("1e0 < 'NaN'^^xsd:float", false); }
+    @Test public void nan_cmp_34()              { eval("1e0 > 'NaN'^^xsd:float", false); }
+    @Test public void nan_cmp_35()              { eval("'NaN'^^xsd:float >= 1e0", false); }
+    @Test public void nan_cmp_36()              { eval("'NaN'^^xsd:float <= 1e0", false); }
+    @Test public void nan_cmp_37()              { eval("1e0 <= 'NaN'^^xsd:float", false); }
+    @Test public void nan_cmp_38()              { eval("1e0 >= 'NaN'^^xsd:float", false); }
+    @Test public void nan_cmp_39()              { eval("'NaN'^^xsd:float < 'abc'", false); }
+
+    @Test public void nan_cmp_40()              { eval("'NaN'^^xsd:double > 'NaN'^^xsd:float", false); }
+    @Test public void nan_cmp_41()              { eval("'NaN'^^xsd:double < 'NaN'^^xsd:float", false); }
 
     @Test public void gregorian_cast_01()       { eval("xsd:gYear('2010-03-22'^^xsd:date) = '2010'^^xsd:gYear", true ); }
 

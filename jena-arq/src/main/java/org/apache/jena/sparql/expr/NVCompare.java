@@ -25,6 +25,7 @@ import static org.apache.jena.sparql.expr.Expr.CMP_EQUAL;
 import static org.apache.jena.sparql.expr.Expr.CMP_GREATER;
 import static org.apache.jena.sparql.expr.Expr.CMP_INDETERMINATE;
 import static org.apache.jena.sparql.expr.Expr.CMP_LESS;
+import static org.apache.jena.sparql.expr.NodeValue.isNaN;
 
 import java.util.Objects;
 
@@ -203,15 +204,6 @@ class NVCompare {
         throw new ARQInternalErrorException("sameValueAs failure " + nv1 + " and " + nv2);
     }
 
-    /** Whether the value is a float or double NaN. */
-    private static boolean isNaN(NodeValue nv) {
-        if ( nv.isDouble() )
-            return Double.isNaN(nv.getDouble());
-        if ( nv.isFloat() )
-            return Float.isNaN(nv.getFloat());
-        return false;
-    }
-
     /** Worker for sameAs. */
     private static boolean nSameValueAs(Node n1, Node n2) {
         NodeValue nv1 = NodeValue.makeNode(n1);
@@ -238,10 +230,19 @@ class NVCompare {
 
     // ==== Compare
 
+    /**
+     * Compare by value. This is the &gt;, &lt; &gt;= and &lt;= operators, not ordering/sorting.
+     * @see #compareAlways for sorting.
+     * @see #sameValueAs
+     */
     public static int compareByValue(NodeValue nv1, NodeValue nv2) {
         return compareByValue$(nv1, nv2);
     }
 
+    /**
+     * Compare by value. This not the binary operators &gt; and &lt;.
+     * See #compareByValue for operators
+     */
     public static int compareAlways(NodeValue nv1, NodeValue nv2) {
         return compareWithOrdering(nv1, nv2);
     }
