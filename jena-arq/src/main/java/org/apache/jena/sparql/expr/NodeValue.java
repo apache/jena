@@ -412,6 +412,24 @@ public abstract class NodeValue extends ExprNode
     }
 
     /**
+     * Return true if the two NodeValues are known to be the same value. Return false
+     * if known to be different values, else throw ExprEvalException
+     * op:numeric-equals rules. NaN is not equal to NaN
+     */
+    public static boolean equalsByValue(NodeValue nv1, NodeValue nv2) {
+        return NVCompare.equalsByValue(nv1, nv2);
+    }
+
+    /**
+     * Return true if the two NodeValues are known to be the same value. Return false
+     * if known to be different values, else throw ExprEvalException
+     * !op:numeric-equals rules. NaN != NaN is true.
+     */
+    public static boolean notEqualsByValue(NodeValue nv1, NodeValue nv2) {
+        return ! equalsByValue(nv1, nv2);
+    }
+
+    /**
      * Return true if the two Nodes are known to be different, return false if the
      * two Nodes are known to be the same, else throw ExprEvalException
      */

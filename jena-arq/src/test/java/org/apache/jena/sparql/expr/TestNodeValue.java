@@ -1097,6 +1097,10 @@ public class TestNodeValue
         assertFalse(NodeValue.notSameValueAs(nv1, nv3), "Different values - notNotSame (" + nv1 + "," + nv3 + ")");
     }
 
+    // NaNs.
+    // Two NaNs are not equals by op:numeric-equals or comparable via fn:numeric-less-than or fn:numeric-greater-than
+    // But they are the same value (in the sense of same member of the value set). SPARQL function SAMEVALUE.
+
     @Test
     public void testSameValueNaN_float_1() {
         NodeValue nv1 = NodeValue.makeNode("NaN", XSDDatatype.XSDfloat);
@@ -1106,6 +1110,8 @@ public class TestNodeValue
         // They represent the same value (even if they are not equal!)
         assertTrue(NodeValue.sameValueAs(nv1, nv2));
         assertFalse(NodeValue.notSameValueAs(nv1, nv2));
+        assertFalse(NodeValue.equalsByValue(nv1, nv2));
+        assertTrue(NodeValue.notEqualsByValue(nv1, nv2));
     }
 
     @Test
@@ -1113,9 +1119,10 @@ public class TestNodeValue
         NodeValue nv1 = NodeValue.makeFloat(Float.NaN);
         NodeValue nv2 = NodeValue.makeFloat(Float.NaN);
         // NodeValue::asNode causes node creation if necessary.
-        assertTrue(nv1.asNode().sameTermAs(nv2.asNode()));
-        // They represent the same value (even if they are not equal!)
         assertTrue(NodeValue.sameValueAs(nv1, nv2));
+        assertFalse(NodeValue.notSameValueAs(nv1, nv2));
+        assertFalse(NodeValue.equalsByValue(nv1, nv2));
+        assertTrue(NodeValue.notEqualsByValue(nv1, nv2));
     }
 
     @Test
@@ -1127,6 +1134,8 @@ public class TestNodeValue
         // They represent the same value (even if they are not equal!)
         assertTrue(NodeValue.sameValueAs(nv1, nv2));
         assertFalse(NodeValue.notSameValueAs(nv1, nv2));
+        assertFalse(NodeValue.equalsByValue(nv1, nv2));
+        assertTrue(NodeValue.notEqualsByValue(nv1, nv2));
     }
 
     @Test
@@ -1134,10 +1143,23 @@ public class TestNodeValue
         NodeValue nv1 = NodeValue.makeDouble(Double.NaN);
         NodeValue nv2 = NodeValue.makeDouble(Double.NaN);
         // NodeValue::asNode causes node creation if necessary.
-        assertTrue(nv1.asNode().sameTermAs(nv2.asNode()));
+        assertTrue(NodeValue.sameValueAs(nv1, nv2));
+        assertFalse(NodeValue.notSameValueAs(nv1, nv2));
+        assertFalse(NodeValue.equalsByValue(nv1, nv2));
+        assertTrue(NodeValue.notEqualsByValue(nv1, nv2));
+    }
+
+    @Test
+    public void testSameValueNaN_float_double() {
+        NodeValue nv1 = NodeValue.makeDouble(Double.NaN);
+        NodeValue nv2 = NodeValue.makeFloat(Float.NaN);
         // They represent the same value (even if they are not equal!)
         assertTrue(NodeValue.sameValueAs(nv1, nv2));
+        assertFalse(NodeValue.notSameValueAs(nv1, nv2));
+        assertFalse(NodeValue.equalsByValue(nv1, nv2));
+        assertTrue(NodeValue.notEqualsByValue(nv1, nv2));
     }
+
 
     @Test
     public void testLang1() {
