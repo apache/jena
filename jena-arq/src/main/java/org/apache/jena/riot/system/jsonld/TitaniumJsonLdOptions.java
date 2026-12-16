@@ -23,7 +23,14 @@ package org.apache.jena.riot.system.jsonld;
 
 import java.net.URI;
 
-import com.apicatalog.jsonld.JsonLdOptions;
+import com.apicatalog.jsonld.Document;
+import com.apicatalog.jsonld.Options;
+import com.apicatalog.jsonld.loader.CacheLoader;
+import com.apicatalog.jsonld.loader.DocumentLoader;
+import com.apicatalog.jsonld.loader.FileLoader;
+import com.apicatalog.jsonld.loader.HttpLoader;
+import com.apicatalog.jsonld.loader.SchemeRouter;
+
 import org.apache.jena.sparql.SystemARQ;
 import org.apache.jena.sparql.util.Context;
 import org.apache.jena.sparql.util.Symbol;
@@ -35,16 +42,52 @@ public class TitaniumJsonLdOptions {
 
     private static final String SYMBOLS_NS = "http://jena.apache.org/riot/jsonld#";
     /**
-     * value: the option object expected by JsonLdProcessor (instance of JsonLdOptions)
+     * value: the option object expected by JsonLdProcessor (instance of {@link Options})
      */
     public static final Symbol JSONLD_OPTIONS = SystemARQ.allocSymbol(SYMBOLS_NS, "options");
 
-    public static JsonLdOptions get(String baseURI, Context jenaContext) {
-        JsonLdOptions opts = jenaContext.get(JSONLD_OPTIONS);
-        if ( opts == null )
-            opts = new JsonLdOptions();
+    /**
+     * Size of the remote document cache. Titanium 1.x cached parsed contexts in
+     * {@code JsonLdOptions} (an LRU of 256); 2.x has no context cache and offers
+     * document-level caching through {@link CacheLoader} instead.
+     */
+    private static final int cacheSize = 256;
+
+    /**
+     * Titanium 2.x has no built-in document loader, because it has no JSON parser
+     * of its own: with no loader set, resolving a remote {@literal @context} fails
+     * with "Document loader is null". This is the replacement for the Titanium 1.x
+     * {@code SchemeRouter.defaultInstance()}, routing the same schemes.
+     */
+    private static DocumentLoader defaultLoader = createDefaultLoader();
+
+    private static DocumentLoader createDefaultLoader() {
+        // GSON
+        Document.ContentReader contentReader = JsonLD_Gson.contentReader();
+        HttpLoader httpLoader = HttpLoader.create(contentReader);
+        FileLoader fileLoader = FileLoader.create(contentReader);
+        DocumentLoader router = SchemeRouter.builder()
+                .route("http", httpLoader)
+                .route("https", httpLoader)
+                .route("file", fileLoader)
+                .build();
+        return CacheLoader.create(router, cacheSize);
+    }
+
+    /** The document loader used when the Jena context does not provide one. */
+    public static DocumentLoader defaultDocumentLoader() {
+        return defaultLoader;
+    }
+
+    public static Options get(String baseURI, Context jenaContext) {
+        Options opts = jenaContext.get(JSONLD_OPTIONS);
+        // Copy: the options in the Jena context are shared across parser runs, so
+        // setting the base URI on them directly would leak between parses.
+        opts = ( opts == null ) ? Options.create() : Options.copyOf(opts);
+        if ( opts.loader() == null )
+            opts.loader(defaultLoader);
         if ( baseURI != null )
-            opts.setBase(URI.create(baseURI));
+            opts.base(URI.create(baseURI));
         return opts;
     }
 }
