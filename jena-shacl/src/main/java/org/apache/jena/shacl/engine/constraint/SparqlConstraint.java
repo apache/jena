@@ -70,6 +70,14 @@ public class SparqlConstraint implements Constraint {
     @Override
     public void validatePropertyShape(ValidationContext vCxt, Graph data, Shape shape,
                                       Node focusNode, Path path, Set<Node> valueNodes) {
+        if ( query.isSelectType() ) {
+            // SHACL 5.3: a SPARQL-based constraint is evaluated once per focus node,
+            // with $this pre-bound and $PATH substituted by the path.
+            // It does not depend on the value nodes, so it must also be evaluated
+            // when there are no value nodes (GH-4468).
+            SparqlValidation.validate(vCxt, data, shape, focusNode, path, null, query, null, message, this);
+            return;
+        }
         valueNodes.forEach(vn->SparqlValidation.validate(vCxt, data, shape, focusNode, path, vn, query, null, message, this));
     }
 
