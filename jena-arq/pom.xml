@@ -56,23 +56,15 @@
       <artifactId>jcl-over-slf4j</artifactId>
     </dependency>
 
-    <!-- For Titanium JSON-LD 1.1 -->
+    <!-- For Titanium JSON-LD 1.1.
+         Titanium 2.x has no dependencies: it represents JSON as plain
+         Map/Collection and the caller supplies the JSON parser, which for
+         Jena is GSON (see riot.system.jsonld.JsonLD_Gson).
+    -->
     <dependency>
       <!-- Apache License -->
       <groupId>com.apicatalog</groupId>
       <artifactId>titanium-json-ld</artifactId>
-    </dependency>
-    <!-- Eclipse Public License 2.0 (category-B) -->
-    <!-- Not required - contained in org.glassfish:jakarta.json
-         <dependency>
-           <groupId>jakarta.json</groupId>
-           <artifactId>jakarta.json-api</artifactId>
-         </dependency>
-    -->
-    <!--  Eclipse Public License 2.0 (category-B) -->
-    <dependency>
-      <groupId>org.glassfish</groupId>
-      <artifactId>jakarta.json</artifactId>
     </dependency>
     <!-- End Titanium JSON-LD 1.1 -->
 

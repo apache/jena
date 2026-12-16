@@ -28,8 +28,8 @@ import org.apache.jena.riot.RiotException;
  * of the error where the JSON parser provides one.
  * <p>
  * This insulates the rest of RIOT from the choice of JSON parser: the JSON-LD
- * JSON bridges ({@link JsonLD_Gson}, {@link JsonLD_JakartaJson}) translate their
- * parser's native syntax exception into this type.
+ * JSON layer ({@link JsonLD_Gson}) translates its parser's native syntax
+ * exception into this type.
  * </p>
  */
 public class JsonLDParseException extends RiotException {
