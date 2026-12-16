@@ -37,20 +37,19 @@ public class AggAvgDistinct extends AggregatorBase
     private static Logger log = LoggerFactory.getLogger("AVG DISTINCT");
 
     // ---- AVG(DISTINCT expr)
-    public AggAvgDistinct(Expr expr) { super("AVG", true, expr); } 
+    public AggAvgDistinct(Expr expr) { super("AVG", true, expr); }
     @Override
     public Aggregator copy(ExprList expr) { return new AggAvgDistinct(expr.get(0)); }
 
-    private static final NodeValue noValuesToAvg = NodeValue.nvZERO; 
+    private static final NodeValue noValuesToAvg = NodeValue.nvZERO;
 
     @Override
-    public Accumulator createAccumulator()
-    { 
+    public Accumulator createAccumulator() {
         return new AccAvgDistinct(getExpr());
     }
 
     @Override
-    public Node getValueEmpty()     { return NodeValue.toNode(noValuesToAvg); } 
+    public Node getValueEmpty()     { return NodeValue.toNode(noValuesToAvg); }
 
     @Override
     public int hashCode()   {
@@ -66,42 +65,39 @@ public class AggAvgDistinct extends AggregatorBase
         return exprList.equals(a.exprList, bySyntax);
     }
 
-    
     // ---- Accumulator
-    class AccAvgDistinct extends AccumulatorExpr
-    {
-        // Non-empty case but still can be nothing because the expression may be undefined.
+    private static class AccAvgDistinct extends AccumulatorExpr {
+        // Non-empty case but still can be nothing because the expression may be
+        // undefined.
         private NodeValue total = noValuesToAvg;
         private int count = 0;
 
-        public AccAvgDistinct(Expr expr) { super(expr, true); }
+        public AccAvgDistinct(Expr expr) {
+            super(expr, true);
+        }
 
         @Override
-        protected void accumulate(NodeValue nv, Binding binding, FunctionEnv functionEnv)
-        { 
-            if ( nv.isNumber() )
-            {
+        protected void accumulate(NodeValue nv, Binding binding, FunctionEnv functionEnv) {
+            if ( nv.isNumber() ) {
                 count++;
                 if ( total == noValuesToAvg )
                     total = nv;
                 else
                     total = XSDFuncOp.numAdd(nv, total);
-            }
-            else
-                throw new ExprEvalException("avg: not a number: "+nv);
+            } else
+                throw new ExprEvalException("avg: not a number: " + nv);
             log.debug("avg count {}", count);
         }
 
         @Override
-        public NodeValue getAccValue()
-        {
-            if ( count == 0 ) return noValuesToAvg;
+        public NodeValue getAccValue() {
+            if ( count == 0 )
+                return noValuesToAvg;
             NodeValue nvCount = NodeValue.makeInteger(count);
             return XSDFuncOp.numDivide(total, nvCount);
         }
 
         @Override
-        protected void accumulateError(Binding binding, FunctionEnv functionEnv)
-        {}
+        protected void accumulateError(Binding binding, FunctionEnv functionEnv) {}
     }
 }

@@ -39,14 +39,14 @@ public class AggCountDistinct extends AggregatorBase
 {
     // ---- COUNT(DISTINCT *)
     public AggCountDistinct() { super("COUNT", true, (ExprList)null); }
+
     @Override
-    public Aggregator copy(ExprList expr)
-    { 
+    public Aggregator copy(ExprList expr) {
         if ( expr != null )
             Log.warn(this, "Copying non-null expression for COUNT(DISTINCT *)");
-        return new AggCountDistinct(); 
+        return new AggCountDistinct();
     }
-    
+
     @Override
     public String asSparqlExpr(SerializationContext sCxt)       { return "count(distinct *)"; }
     @Override
@@ -56,7 +56,7 @@ public class AggCountDistinct extends AggregatorBase
 
     @Override
     public Expr getExpr()           { return null; }
-    
+
     @Override
     public Accumulator createAccumulator() {
         return new AccumulatorDistinctAll();
@@ -77,10 +77,10 @@ public class AggCountDistinct extends AggregatorBase
     }
 
     /** Accumulator that only passes down the first unique binding */
-    static class AccumulatorDistinctAll implements Accumulator {
+    private static class AccumulatorDistinctAll implements Accumulator {
         // COUNT(DISTINCT *)
-        private final Set<Binding> rows  = new HashSet<>();
-        private long               count = 0;
+        private final Set<Binding> rows = new HashSet<>();
+        private long count = 0;
 
         @Override
         final public void accumulate(Binding binding, FunctionEnv functionEnv) {
