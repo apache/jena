@@ -1,8 +1,62 @@
+==== Apache Jena 6.4.0
+Released: 2026-12-16
+Issues: https://s.apache.org/jena-6.4.0-issues
+Announcement: 
+https://lists.apache.org/thread.html/rwp6tfdsv326nlwlpj16rpdptm0c8ggj
+
+== Jena 6.4.0
+
+This release includes fixes to TDB2 compaction.
+  https://github.com/apache/jena/issues/3488
+
+== Contributions
+
+Kan Zhou
+https://github.com/apache/jena/pull/4420
+Fix DefaultDataBag iteration at spill threshold
+
+Claus Stadler
+https://github.com/apache/jena/pull/4436
+Fix for reverse rename skipping empty tables
+
+@deepikavalluru
+https://github.com/apache/jena/pull/4426
+GH-4408: Fix overall timeout for multiple update operations
+
+Sharang Gupta
+https://github.com/apache/jena/pull/4454
+GH-4453: Run test methods that had no @Test
+
+Faris Basha
+https://github.com/apache/jena/pull/4433
+GH-4424: Read interior rings from gml:PolygonPatch
+
+Yash chauhan
+https://github.com/apache/jena/pull/4467
+GH-4457: Reject PolygonPatch interiors without exterior
+
+@Beehtrix
+https://github.com/apache/jena/issues/4481
+GH-4481: Comment holding ) or ] after an opening bracket- #4482⁠
+
+Muhammad Umar Nadeem
+https://github.com/apache/jena/pull/4438/
+GH-1790: Return failure status for non-conforming SHACL data
+
+Sebastian Trueg
+https://github.com/apache/jena/pull/4434
+GH-4484: Fix line and column values on parse errors.
+
+ThomasThelen
+https://github.com/apache/jena/pull/4451
+GH-4448: Update CONTRIBUTING docs & reference it from AGENTS.md
+
+
 ==== Apache Jena 6.3.0
 Released: 2026-11-22
 Issues: https://s.apache.org/jena-6.3.0-issues
 Announcement:
-https://lists.apache.org/thread/?????
+https://lists.apache.org/thread.html/f5q77452gh51bx5t6hgkp6ww5036hmpy
 
 == Jena 6.3.0
 
