@@ -35,8 +35,8 @@ import org.slf4j.LoggerFactory;
 public class AggAvg extends AggregatorBase
 {
     // ---- AVG(?var)
-    public AggAvg(Expr expr) { super("AVG", false, expr); } 
-    
+    public AggAvg(Expr expr) { super("AVG", false, expr); }
+
     private static Logger log = LoggerFactory.getLogger("AVG");
 
     @Override
@@ -44,17 +44,16 @@ public class AggAvg extends AggregatorBase
 
     // XQuery/XPath Functions&Operators suggests zero
     // SQL suggests null.
-    private static final NodeValue noValuesToAvg = NodeValue.nvZERO; // null 
+    private static final NodeValue noValuesToAvg = NodeValue.nvZERO; // null
 
     @Override
-    public Accumulator createAccumulator()
-    { 
+    public Accumulator createAccumulator() {
         return new AccAvg(getExpr());
     }
 
     @Override
-    public Node getValueEmpty()     { return NodeValue.toNode(noValuesToAvg); } 
-    
+    public Node getValueEmpty()     { return NodeValue.toNode(noValuesToAvg); }
+
     @Override
     public int hashCode()   { return HC_AggAvg ^ getExprList().hashCode(); }
 
@@ -66,49 +65,46 @@ public class AggAvg extends AggregatorBase
         AggAvg a = (AggAvg)other;
         return exprList.equals(a.exprList, bySyntax);
     }
-    
+
     // ---- Accumulator
-    private static class AccAvg extends AccumulatorExpr
-    {
-        // Non-empty case but still can be nothing because the expression may be undefined.
+    private static class AccAvg extends AccumulatorExpr {
+        // Non-empty case but still can be nothing because the expression may be
+        // undefined.
         private NodeValue total = noValuesToAvg;
         private int count = 0;
 
-        public AccAvg(Expr expr) { super(expr, false); }
+        public AccAvg(Expr expr) {
+            super(expr, false);
+        }
 
         @Override
-        protected void accumulate(NodeValue nv, Binding binding, FunctionEnv functionEnv)
-        { 
-			log.debug("avg {}", nv);
+        protected void accumulate(NodeValue nv, Binding binding, FunctionEnv functionEnv) {
+            log.debug("avg {}", nv);
 
-            if ( nv.isNumber() )
-            {
+            if ( nv.isNumber() ) {
                 count++;
                 if ( total == noValuesToAvg )
                     total = nv;
                 else
                     total = XSDFuncOp.numAdd(nv, total);
-            }
-            else
-            {
-                //ARQ.getExecLogger().warn("Evaluation error: avg() on "+nv);
-                throw new ExprEvalException("avg: not a number: "+nv);
+            } else {
+                // ARQ.getExecLogger().warn("Evaluation error: avg() on "+nv);
+                throw new ExprEvalException("avg: not a number: " + nv);
             }
 
             log.debug("avg count {}", count);
 
         }
-        
-        @Override
-        protected void accumulateError(Binding binding, FunctionEnv functionEnv)
-        {}
 
         @Override
-        public NodeValue getAccValue()
-        {
-            if ( count == 0 ) return noValuesToAvg;
+        protected void accumulateError(Binding binding, FunctionEnv functionEnv) {}
+
+        @Override
+        public NodeValue getAccValue() {
+            if ( count == 0 )
+                return noValuesToAvg;
             if ( super.errorCount != 0 )
-                //throw new ExprEvalException("avg: error in group"); 
+                // throw new ExprEvalException("avg: error in group");
                 return null;
             NodeValue nvCount = NodeValue.makeInteger(count);
             return XSDFuncOp.numDivide(total, nvCount);

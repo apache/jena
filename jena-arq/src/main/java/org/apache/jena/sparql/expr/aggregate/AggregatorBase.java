@@ -75,8 +75,7 @@ public abstract class AggregatorBase implements Aggregator
     @Override
     public abstract Node getValueEmpty();
 
-    public Node getValue(Binding key)
-    {
+    public Node getValue(Binding key) {
         Accumulator acc = buckets.get(key);
         if ( acc == null )
             throw new ARQInternalErrorException("Null for accumulator");
@@ -90,8 +89,7 @@ public abstract class AggregatorBase implements Aggregator
     public String key() {  return toPrefixString(); }
 
     @Override
-    public final Aggregator copyTransform(NodeTransform transform)
-    {
+    public final Aggregator copyTransform(NodeTransform transform) {
         ExprList e = getExprList();
         if ( e != null )
             e = e.applyNodeTransform(transform);
@@ -192,5 +190,4 @@ public abstract class AggregatorBase implements Aggregator
 
     protected static final int HC_AggFoldList               =  0x186;
     protected static final int HC_AggFoldMap                =  0x187;
-
 }
