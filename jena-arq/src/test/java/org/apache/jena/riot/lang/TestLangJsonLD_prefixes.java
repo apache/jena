@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.StringReader;
 
-import com.apicatalog.jsonld.JsonLdError;
+import com.apicatalog.jsonld.JsonLdException;
 
 import org.junit.jupiter.api.Test;
 
@@ -63,7 +63,7 @@ public class TestLangJsonLD_prefixes {
                  }
                 """;
         RiotException ex = assertThrows(RiotException.class, ()->parseTestPrefixes(jsonStr));
-        assertTrue(ex.getCause() instanceof JsonLdError);
+        assertTrue(ex.getCause() instanceof JsonLdException);
     }
 
     @Test
