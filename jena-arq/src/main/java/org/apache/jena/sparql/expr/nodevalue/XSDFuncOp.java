@@ -182,7 +182,8 @@ public class XSDFuncOp
     }
 
     private static NodeValue decimalDivide(BigDecimal d1, BigDecimal d2) {
-        if ( d2.equals(BigDecimal.ZERO) )
+        if ( d2.signum() == 0 )
+            // ... same as d2.compareTo(BigDecimal.ZERO) but more direct.
             throw new ExprEvalException("Divide by zero in decimal divide");
         BigDecimal d3;
         try {
@@ -195,7 +196,12 @@ public class XSDFuncOp
             // But this generates an exception when not exact which can be costly in some situations.
             d3 = d1.divide(d2, MathContext.UNLIMITED);
         } catch (ArithmeticException ex) {
-            d3 = d1.divide(d2, DIVIDE_PRECISION, RoundingMode.HALF_EVEN);
+            try {
+                d3 = d1.divide(d2, DIVIDE_PRECISION, RoundingMode.HALF_EVEN);
+            } catch (ArithmeticException ex2) {
+                // This should not happen. But to be safe ...
+                throw new ExprEvalException("Divide by zero in decimal divide (HALF_EVEN)");
+            }
         }
         return NodeValue.makeDecimal(d3);
     }
