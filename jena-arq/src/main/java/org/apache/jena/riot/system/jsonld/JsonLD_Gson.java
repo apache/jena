@@ -50,11 +50,8 @@ import org.apache.jena.riot.RiotException;
  * conversion step is needed in either direction.
  * </p>
  * <p>
- * {@link JsonLD_JakartaJson} is an alternative implementation of the same
- * operations. Sites that select between them are marked {@code // GSON}.
+ * Sites coupled to this choice of JSON library are marked {@code // GSON}.
  * </p>
- *
- * @see JsonLD_JakartaJson
  */
 public class JsonLD_Gson {
 

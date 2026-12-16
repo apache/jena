@@ -44,7 +44,6 @@ import org.apache.jena.riot.RDFFormat;
 import org.apache.jena.riot.RDFWriter;
 import org.apache.jena.riot.system.jsonld.JsonLDParseException;
 import org.apache.jena.riot.system.jsonld.JsonLD_Gson;
-import org.apache.jena.riot.system.jsonld.JsonLD_JakartaJson;
 
 /**
  * Tests for the JSON layer under JSON-LD 1.1.
@@ -177,10 +176,9 @@ public class TestJsonLD_Json {
     }
 
     /*
-     * The two JSON bridges must agree: JsonLD_JakartaJson is an alternative to the
-     * GSON implementation that is used, and converts to and from the Jakarta tree
-     * model. A partial conversion does not fail safely - unconverted values are
-     * accepted by Titanium and then dropped.
+     * JSON representation details that Titanium depends on. Each of these failed
+     * silently with a differently-configured JSON parser: wrong number types gave
+     * wrong datatypes, and a dropped null changed the meaning of a context.
      */
 
     private static final String DOC = """
@@ -194,56 +192,37 @@ public class TestJsonLD_Json {
             """;
 
     @Test
-    public void bridges_parse_equal() {
-        Object gson = JsonLD_Gson.parse(new StringReader(DOC));
-        Object jakarta = JsonLD_JakartaJson.parse(new StringReader(DOC));
-        assertEquals(gson, jakarta);
+    public void json_numbers_are_bigDecimal() {
+        // Titanium decides xsd:integer vs xsd:double from the Java type.
+        Object tree = JsonLD_Gson.parse(new StringReader(DOC));
+        Object value = ((Map<?, ?>)tree).get("ex:dec");
+        assertTrue(value instanceof BigDecimal, ()->"Not a BigDecimal: "+value.getClass());
     }
 
     @Test
-    public void bridges_numbers_are_bigDecimal() {
-        for ( Object tree : List.of(JsonLD_Gson.parse(new StringReader(DOC)),
-                                    JsonLD_JakartaJson.parse(new StringReader(DOC))) ) {
-            Object value = ((Map<?, ?>)tree).get("ex:dec");
-            assertTrue(value instanceof BigDecimal, ()->"Not a BigDecimal: "+value.getClass());
-        }
-    }
-
-    @Test
-    public void bridges_keep_json_null() {
+    public void json_keeps_json_null() {
         // "@context": null is meaningful in JSON-LD: it resets the context.
-        for ( Object tree : List.of(JsonLD_Gson.parse(new StringReader(DOC)),
-                                    JsonLD_JakartaJson.parse(new StringReader(DOC))) ) {
-            Map<?, ?> nested = (Map<?, ?>)((Map<?, ?>)tree).get("ex:nullCxt");
-            assertTrue(nested.containsKey("@context"));
-            assertEquals(null, nested.get("@context"));
-        }
+        Object tree = JsonLD_Gson.parse(new StringReader(DOC));
+        Map<?, ?> nested = (Map<?, ?>)((Map<?, ?>)tree).get("ex:nullCxt");
+        assertTrue(nested.containsKey("@context"));
+        assertEquals(null, nested.get("@context"));
     }
 
     @Test
-    public void bridges_write_round_trip() {
-        Object gson = JsonLD_Gson.parse(new StringReader(DOC));
-        Object jakarta = JsonLD_JakartaJson.parse(new StringReader(DOC));
+    public void json_write_round_trip() {
+        Object tree = JsonLD_Gson.parse(new StringReader(DOC));
         for ( boolean indented : new boolean[] { false, true } ) {
-            StringWriter outGson = new StringWriter();
-            JsonLD_Gson.write(gson, outGson, indented);
-            assertEquals(gson, JsonLD_Gson.parse(new StringReader(outGson.toString())));
-
-            StringWriter outJakarta = new StringWriter();
-            JsonLD_JakartaJson.write(jakarta, outJakarta, indented);
-            assertEquals(jakarta, JsonLD_JakartaJson.parse(new StringReader(outJakarta.toString())));
+            StringWriter out = new StringWriter();
+            JsonLD_Gson.write(tree, out, indented);
+            assertEquals(tree, JsonLD_Gson.parse(new StringReader(out.toString())));
         }
     }
 
     @Test
-    public void bridges_report_syntax_error_location() {
+    public void json_reports_syntax_error_location() {
         String bad = "{\n  \"@id\": \"ex:s\",\n  \"ex:p\" \"no colon\"\n}";
-        JsonLDParseException exGson =
+        JsonLDParseException ex =
                 assertThrows(JsonLDParseException.class, ()->JsonLD_Gson.parse(new StringReader(bad)));
-        assertEquals(3, exGson.line());
-
-        JsonLDParseException exJakarta =
-                assertThrows(JsonLDParseException.class, ()->JsonLD_JakartaJson.parse(new StringReader(bad)));
-        assertEquals(3, exJakarta.line());
+        assertEquals(3, ex.line());
     }
 }
