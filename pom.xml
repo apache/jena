@@ -28,7 +28,7 @@
   <artifactId>jena</artifactId>
   <packaging>pom</packaging>
   <url>https://jena.apache.org/</url>
-  <version>6.4.0-SNAPSHOT</version>
+  <version>6.5.0-SNAPSHOT</version>
 
   <parent>
     <groupId>org.apache</groupId>
@@ -60,7 +60,7 @@
     <java.version>21</java.version>
 
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <project.build.outputTimestamp>2026-11-17T12:08:06Z</project.build.outputTimestamp>
+    <project.build.outputTimestamp>2026-12-12T12:09:46Z</project.build.outputTimestamp>
 
     <!-- Logging -->
     <ver.slf4j>2.0.20</ver.slf4j>
@@ -71,7 +71,7 @@
     <ver.jakarta.json>2.0.1</ver.jakarta.json>
 
     <!-- These two must be in-step -->
-    <ver.jetty>12.1.15</ver.jetty>
+    <ver.jetty>12.1.16</ver.jetty>
     <ver.jakarta-servlet>6.1.0</ver.jakarta-servlet>
 
     <!--
@@ -103,7 +103,7 @@
 
     <ver.dexxcollection>0.7</ver.dexxcollection>
     <ver.micrometer>1.18.0</ver.micrometer>
-    <ver.roaringbitmap>1.6.30</ver.roaringbitmap>
+    <ver.roaringbitmap>1.6.31</ver.roaringbitmap>
     <ver.opencsv>5.12.0</ver.opencsv>
 
     <!-- Testing -->
@@ -126,7 +126,7 @@
     <ver.jdom2>2.0.6.1</ver.jdom2>
     <!-- Used in jena-fuseki-mod-geosparql -->
     <ver.selenium-java>4.54.0</ver.selenium-java>
-    <ver.webdrivermanager>6.4.0</ver.webdrivermanager>
+    <ver.webdrivermanager>6.4.1</ver.webdrivermanager>
 
     <!-- Plugins -->
     <ver.plugin.rat>0.18</ver.plugin.rat>

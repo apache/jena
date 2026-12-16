@@ -194,7 +194,7 @@ public class ActionDatasets extends ActionContainerItem {
                         ValidString validServiceName = Validators.serviceName(datasetName);
                     } catch (FusekiConfigException ex) {
                         action.log.warn(format("[%d] Invalid service name: '%s'", action.id, datasetName));
-                        ServletOps.error(HttpSC.BAD_REQUEST_400, format("Invalid service name: '%s'", datasetName));
+                        ServletOps.errorBadRequest(format("Invalid service name: '%s'", datasetName));
                     }
 
                     // Canonical - starts with "/",does not end in "/"

@@ -1,0 +1,21 @@
+PREFIX sh:  <http://www.w3.org/ns/shacl#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+PREFIX :        <http://example/>
+
+:NS
+     sh:declare [
+     sh:prefix "" ;
+     sh:namespace "http://example/"^^xsd:anyURI;
+] .
+
+[] a sh:NodeShape ;      sh:prefixes :NS ;
+
+   sh:target [
+      a sh:SPARQLTarget ;
+      sh:prefixes :NS ;
+      sh:select """
+          SELECT ?this WHERE {
+             { SELECT ?this WHERE { SERVICE :remote { ?this ?p ?o } } }
+          }
+                """;
+      ] .

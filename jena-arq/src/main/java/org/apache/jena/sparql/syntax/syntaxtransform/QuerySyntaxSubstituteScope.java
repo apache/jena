@@ -53,7 +53,7 @@ public class QuerySyntaxSubstituteScope {
         Objects.requireNonNull(element);
         Objects.requireNonNull(vars);
         ElementVisitor visitor = new SubstituteScopeVisitor(vars);
-        ElementWalker.walk(element, visitor);
+        ElementExpressionWalker.walk(element, visitor);
     }
 
     private static void checkLevel(Query query, Collection<Var> vars) {
@@ -111,18 +111,6 @@ public class QuerySyntaxSubstituteScope {
         public void visit(ElementData el)           {
             var assignedVars = el.getVars();
             assignedVars.forEach(v->checkAssignment("VALUES", vars, v));
-        }
-
-//    @Override
-//    public void visit(ElementExists el)         { }
-//
-//    @Override
-//    public void visit(ElementNotExists el)      { }
-
-        @Override
-        public void visit(ElementSubQuery el)       {
-            // Check project
-            el.getQuery().getQueryPattern().visit(this);
         }
     }
 }

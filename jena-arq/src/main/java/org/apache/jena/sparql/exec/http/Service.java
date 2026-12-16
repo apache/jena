@@ -171,10 +171,16 @@ public class Service {
         // Path must start with "/" because there is a host (authority)
         String path = iri.path();
         // Catch the mistake of the URL being a Fuseki server operation.
-        if ( path.equals("/$") || path.startsWith("/$/") ) {
-            // Check that this is not a localhost call.
-            if ( Host.isLocalhostLoopback(iri.host()) )
-                throw new QueryExecException("Unacceptable service URL");
+        // First, see if detailed testing needed ...
+        if ( path.startsWith("/$") || path.startsWith("/%") ) {
+            // then, do more detailed tests
+            if ( path.equals("/$") || path.startsWith("/$/") ||
+                 path.equals("/%24") || path.startsWith("/%24/") ||
+                 path.startsWith("/%25%24") ) {
+                // Check that this is not a localhost call.
+                if ( Host.isLocalhostLoopback(iri.host()) )
+                    throw new QueryExecException("Unacceptable service URL");
+            }
         }
     }
 
