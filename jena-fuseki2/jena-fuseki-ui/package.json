@@ -31,11 +31,11 @@
     "bootstrap": "^5.3.2",
     "codemirror": "6.0.2",
     "mitt": "^3.0.1",
-    "qs": "6.17.1",
+    "qs": "6.17.2",
     "vue": "^3.5.26",
-    "vue-router": "^5.0.2",
+    "vue-router": "^5.7.1",
     "vue-upload-component": "^3.1.8",
-    "yasgui-geo-tg": "Thib-G/yasgui-geo-tg#34cacd5"
+    "yasgui-geo-tg": "^1.1.1"
   },
   "dependenciesMeta": {
     "@fortawesome/fontawesome-common-types": {
@@ -82,10 +82,8 @@
     "webpack": "^5.104.1"
   },
   "resolutions": {
-    "node-tar": ">=8.0.2",
-    "on-headers": ">=1.1.0",
-    "picomatch": ">=4.0.4",
-    "minimatch": ">=9.0.7"
+    "tar": ">=8.1.9",
+    "minimatch": ">=11.0.10"
   },
   "packageManager": "yarn@4.19.0"
 }

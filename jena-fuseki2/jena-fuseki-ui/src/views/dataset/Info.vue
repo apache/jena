@@ -299,7 +299,7 @@ export default {
     }
     const popoverElement = this.$refs['count-triples-button']
     // TBD: will it be garbage collected?
-    // eslint-disable-next-line no-new
+     
     new Popover(popoverElement, popoverOptions)
   },
 
