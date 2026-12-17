@@ -38,6 +38,7 @@ import org.apache.jena.sparql.algebra.op.OpPath ;
 import org.apache.jena.sparql.algebra.op.OpSequence ;
 import org.apache.jena.sparql.core.BasicPattern ;
 import org.apache.jena.sparql.core.PathBlock ;
+import org.apache.jena.sparql.core.Substitute ;
 import org.apache.jena.sparql.core.TriplePath ;
 import org.apache.jena.sparql.core.Var ;
 import org.apache.jena.sparql.engine.ExecutionContext ;
@@ -45,6 +46,7 @@ import org.apache.jena.sparql.engine.QueryIterator ;
 import org.apache.jena.sparql.engine.binding.Binding ;
 import org.apache.jena.sparql.engine.binding.BindingFactory ;
 import org.apache.jena.sparql.engine.iterator.*;
+import org.apache.jena.sparql.engine.main.solver.SolverRX3 ;
 import org.apache.jena.sparql.mgt.Explain ;
 import org.apache.jena.sparql.path.eval.PathEval ;
 import org.apache.jena.sparql.pfunction.PropertyFunctionFactory ;
@@ -116,27 +118,34 @@ public class PathLib
 
     public static QueryIterator execTriplePath(Binding binding, Node s, Path path, Node o, ExecutionContext execCxt) {
         Explain.explain(s, path, o, execCxt.getContext()) ;
-        s = Var.lookup(binding, s) ;
-        o = Var.lookup(binding, o) ;
+        // Deep substitution - this also substitutes inside triple terms with variables.
+        s = Substitute.substitute(s, binding) ;
+        o = Substitute.substitute(o, binding) ;
         Iterator<Node> iter = null ;
         Node endNode = null ;
         Graph graph = execCxt.getActiveGraph() ;
 
-        // Both variables.
-        if ( Var.isVar(s) && Var.isVar(o) ) {
-            if ( s.equals(o) )
+        // An endpoint that is not a concrete RDF term is a pattern to be matched:
+        // a variable, or a triple term with variables (e.g. "<<( ?x :p ?y )>>").
+        // Only a concrete term can be used as a path evaluation start point.
+        boolean sPattern = ! s.isConcrete() ;
+        boolean oPattern = ! o.isConcrete() ;
+
+        // Both ends are patterns.
+        if ( sPattern && oPattern ) {
+            if ( Var.isVar(s) && s.equals(o) )
                 return execUngroundedPathSameVar(binding, graph, Var.alloc(s), path, execCxt);
             else
-                return execUngroundedPath(binding, graph, Var.alloc(s), path, Var.alloc(o), execCxt);
+                return execUngroundedPath(binding, graph, s, path, o, execCxt);
         }
 
-        // Both constants.
-        if ( !Var.isVar(s) && !Var.isVar(o) )
+        // Both ends are concrete terms.
+        if ( !sPattern && !oPattern )
             return evalGroundedPath(binding, graph, s, path, o, path.hasZeroLengthComponent(), execCxt);
 
-        // One variable, one constant
-        if ( Var.isVar(s) ) {
-            // Var subject, concrete object - do backwards.
+        // One end a pattern, one end a concrete term.
+        if ( sPattern ) {
+            // Pattern subject, concrete object - do backwards.
             iter = PathEval.evalReverse(graph, o, path, execCxt.getContext());
             endNode = s;
         } else {
@@ -146,17 +155,32 @@ public class PathLib
         return evalGroundedOneEnd(binding, iter, endNode, execCxt);
     }
 
+    /**
+     * Match the nodes reached by path evaluation against the pattern for the other
+     * end of the path. The pattern is a variable, or a triple term with variables,
+     * in which case the nested variables are bound by the match.
+     */
     private static QueryIterator evalGroundedOneEnd(Binding binding, Iterator<Node> iter, Node endNode, ExecutionContext execCxt) {
         List<Binding> results = new ArrayList<>() ;
 
-        if (! Var.isVar(endNode))
-            throw new ARQInternalErrorException("Non-variable endNode in evalGroundedOneEnd") ;
+        if ( endNode.isConcrete() )
+            throw new ARQInternalErrorException("Concrete endNode in evalGroundedOneEnd") ;
 
-        Var var = Var.alloc(endNode) ;
-        // Assign.
-        for (; iter.hasNext();) {
-            Node n = iter.next() ;
-            results.add(BindingFactory.binding(binding, var, n)) ;
+        if ( Var.isVar(endNode) ) {
+            Var var = Var.alloc(endNode) ;
+            // Assign.
+            for (; iter.hasNext();) {
+                Node n = iter.next() ;
+                results.add(BindingFactory.binding(binding, var, n)) ;
+            }
+        } else {
+            // Triple term with variables. Match, and keep the matches.
+            for (; iter.hasNext();) {
+                Node n = iter.next() ;
+                Binding b = SolverRX3.matchNode(binding, n, endNode) ;
+                if ( b != null )
+                    results.add(b) ;
+            }
         }
         return QueryIterPlainWrapper.create(results.iterator(), execCxt) ;
     }
@@ -184,17 +208,31 @@ public class PathLib
         return new QueryIterYieldN(count, binding, execCxt) ;
     }
 
-    // Evaluation of a TriplePath where neither subject nor object are bound
-    private static QueryIterator execUngroundedPath(Binding binding, Graph graph, Var sVar, Path path, Var oVar, ExecutionContext execCxt) {
+    // Evaluation of a TriplePath where neither subject nor object are a concrete term.
+    private static QueryIterator execUngroundedPath(Binding binding, Graph graph, Node sPattern, Path path, Node oPattern, ExecutionContext execCxt) {
         // Starting at the subject, forward direction path
         Iterator<Node> iter = ungroundedStartingSet(graph, path, execCxt) ;
-        QueryIterator input = new QueryIterExtendByVar(binding, sVar, iter, execCxt);
+        QueryIterator input = extendByPattern(binding, sPattern, iter, execCxt);
         Function<Binding, QueryIterator> mapper = b -> {
-            Iterator<Node> pathIter = PathEval.eval(graph, b.get(sVar), path, execCxt.getContext());
-            QueryIterator qIter = evalGroundedOneEnd(b, pathIter, oVar, execCxt);
+            // The start node, as determined by the match of the subject pattern.
+            Node start = Substitute.substitute(sPattern, b);
+            Iterator<Node> pathIter = PathEval.eval(graph, start, path, execCxt.getContext());
+            QueryIterator qIter = evalGroundedOneEnd(b, pathIter, oPattern, execCxt);
             return qIter;
         };
         return QueryIter.flatMap(input, mapper, execCxt);
+    }
+
+    /**
+     * One binding for each node of {@code nodes} that matches {@code pattern},
+     * which is a variable, or a triple term with variables.
+     */
+    private static QueryIterator extendByPattern(Binding binding, Node pattern, Iterator<Node> nodes, ExecutionContext execCxt) {
+        if ( Var.isVar(pattern) )
+            return new QueryIterExtendByVar(binding, Var.alloc(pattern), nodes, execCxt);
+        // Triple term with variables.
+        Iterator<Binding> iter = Iter.iter(nodes).mapRemoveNulls(n -> SolverRX3.matchNode(binding, n, pattern));
+        return QueryIterPlainWrapper.create(iter, execCxt);
     }
 
     private static QueryIterator execUngroundedPathSameVar(Binding binding, Graph graph, Var var, Path path, ExecutionContext execCxt) {
