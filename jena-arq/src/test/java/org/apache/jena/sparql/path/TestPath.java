@@ -24,6 +24,7 @@ package org.apache.jena.sparql.path;
 import static org.apache.jena.atlas.lib.ListUtils.equalsUnordered;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -42,6 +43,7 @@ import org.apache.jena.query.ARQ;
 import org.apache.jena.query.QueryParseException;
 import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.shared.impl.PrefixMappingImpl;
+import org.apache.jena.sparql.ARQInternalErrorException;
 import org.apache.jena.sparql.core.Prologue;
 import org.apache.jena.sparql.core.Var;
 import org.apache.jena.sparql.engine.ExecutionContext;
@@ -310,6 +312,17 @@ public class TestPath
     public void path_39() {
         List<Binding> x = eval(graph6, "?x", "(pathN* :p)", "?x");
         assertEquals(2, x.size());
+    }
+
+    @Test
+    public void path_eval_startNode_notConcrete() {
+        // A triple term with variables is a pattern to be matched, not a node of the
+        // graph: it can not be a path evaluation start point. PathLib.execTriplePath
+        // is responsible for matching it against the far end of the path.
+        Node start = SSE.parseNode("<<( ?x :p ?y )>>", pmap);
+        Path path = SSE.parsePath("(path+ :p)", pmap);
+        assertThrows(ARQInternalErrorException.class, ()->PathEval.eval(graph1, start, path, ARQ.getContext()));
+        assertThrows(ARQInternalErrorException.class, ()->PathEval.evalReverse(graph1, start, path, ARQ.getContext()));
     }
 
     @Test
