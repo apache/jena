@@ -48,7 +48,6 @@ public class TestExprTransform
     @Test public void exprTransform_07()    { test("(adjust ?a ?b)", "(adjust ?A ?B)", et1); }
     @Test public void exprTransform_08()    { test("(adjust ?a)", "(adjust ?A)", et1); }
 
-
     private void test(String string, String string2, ExprTransform et)
     {
         Expr e1 = SSE.parseExpr(string);
