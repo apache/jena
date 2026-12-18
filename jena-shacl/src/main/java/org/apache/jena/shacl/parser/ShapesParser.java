@@ -27,6 +27,7 @@ import static org.apache.jena.shacl.sys.C.rdfsClass;
 import static org.apache.jena.system.G.*;
 
 import java.util.*;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import org.apache.jena.atlas.io.IndentedWriter;
@@ -77,7 +78,9 @@ public class ShapesParser {
     public static Map<Node, Shape> parseShapes(Graph shapesGraph, Targets targets) {
         ConstraintComponents sparqlConstraintComponents = ConstraintComponents.parseSparqlConstraintComponents(shapesGraph);
         TargetExtensions targetExtensions = TargetExtensions.parseSPARQLTargetType(shapesGraph);
-        return parseShapes(shapesGraph, targets, sparqlConstraintComponents, targetExtensions);
+        // Supplied targets select roots; nested targets still come from the current graph.
+        return parseShapes(shapesGraph, targets, sparqlConstraintComponents, targetExtensions,
+                           shape -> isImplicitClassTarget(shapesGraph, shape));
     }
 
 
@@ -95,11 +98,14 @@ public class ShapesParser {
      */
     public static ParserResult parseProcess(Graph shapesGraph, Collection<Node> declaredNodes) {
         Targets targets = ShapesParser.targets(shapesGraph);
+        // Reuse discovery's membership for every shape constructed during this parse.
+        Predicate<Node> implicitClassTarget = targets.implicitClassTargets::contains;
         ConstraintComponents sparqlConstraintComponents = ConstraintComponents.parseSparqlConstraintComponents(shapesGraph);
         TargetExtensions targetExtensions = TargetExtensions.parseSPARQLTargetType(shapesGraph);
 
         // Parse from the targets.
-        Map<Node, Shape> shapesMap = ShapesParser.parseShapes(shapesGraph, targets, sparqlConstraintComponents, targetExtensions);
+        Map<Node, Shape> shapesMap = ShapesParser.parseShapes(shapesGraph, targets, sparqlConstraintComponents,
+                                                            targetExtensions, implicitClassTarget);
 
         // Root shapes, after parsing from the targets.
         Collection<Shape> rootShapes =
@@ -114,7 +120,7 @@ public class ShapesParser {
         Collection<Shape> declShapes = new ArrayList<>();
         declaredNodes.forEach(shapeNode -> {
             if ( !shapesMap.containsKey(shapeNode) ) {
-                Shape shape = ShapesParser.parseShape(shapesMap, shapesGraph, shapeNode);
+                Shape shape = ShapesParser.parseShape(shapesMap, shapesGraph, shapeNode, implicitClassTarget);
                 declShapes.add(shape);
             }
         });
@@ -150,7 +156,9 @@ public class ShapesParser {
         return x;
     }
 
-    private static Map<Node, Shape> parseShapes(Graph shapesGraph, Targets targets, ConstraintComponents sparqlConstraintComponents, TargetExtensions targetExtensions) {
+    private static Map<Node, Shape> parseShapes(Graph shapesGraph, Targets targets,
+                                                ConstraintComponents sparqlConstraintComponents, TargetExtensions targetExtensions,
+                                                Predicate<Node> implicitClassTarget) {
         Map<Node, Shape> shapesMap = new HashMap<>();
 
         // LinkedHashSet - convenience, so shapes are kept in
@@ -164,37 +172,37 @@ public class ShapesParser {
         if ( DEBUG )
             OUT.println("sh:targetNodes");
         for ( Node shapeNode : targets.targetNodes ) {
-            parseShapeAcc(acc, shapesMap, shapesGraph, shapeNode);
+            parseShapeAcc(acc, shapesMap, shapesGraph, shapeNode, implicitClassTarget);
         }
 
         if ( DEBUG )
             OUT.println("sh:targetClasses");
         for ( Node shapeNode : targets.targetClasses ) {
-            parseShapeAcc(acc, shapesMap, shapesGraph, shapeNode);
+            parseShapeAcc(acc, shapesMap, shapesGraph, shapeNode, implicitClassTarget);
         }
 
         if ( DEBUG )
             OUT.println("targetObjectsOf");
         for ( Node shapeNode : targets.targetObjectsOf ) {
-            parseShapeAcc(acc, shapesMap, shapesGraph, shapeNode);
+            parseShapeAcc(acc, shapesMap, shapesGraph, shapeNode, implicitClassTarget);
         }
 
         if ( DEBUG )
             OUT.println("targetSubjectsOf");
         for ( Node shapeNode : targets.targetSubjectsOf ) {
-            parseShapeAcc(acc, shapesMap, shapesGraph, shapeNode);
+            parseShapeAcc(acc, shapesMap, shapesGraph, shapeNode, implicitClassTarget);
         }
 
         if ( DEBUG )
             OUT.println("implicitClassTargets");
         for ( Node shapeNode : targets.implicitClassTargets ) {
-            parseShapeAcc(acc, shapesMap, shapesGraph, shapeNode);
+            parseShapeAcc(acc, shapesMap, shapesGraph, shapeNode, implicitClassTarget);
         }
 
         if ( DEBUG )
             OUT.println("sh:target");
         for ( Node shapeNode : targets.targetExtension ) {
-            parseShapeAcc(acc, shapesMap, shapesGraph, shapeNode);
+            parseShapeAcc(acc, shapesMap, shapesGraph, shapeNode, implicitClassTarget);
         }
 
         if ( DEBUG )
@@ -223,12 +231,13 @@ public class ShapesParser {
      * <p>
      * Used by the targets stage.
      */
-    private static Shape parseShapeAcc(Map<Node, Shape> acc, Map<Node, Shape> shapesMap, Graph shapesGraph, Node shNode) {
+    private static Shape parseShapeAcc(Map<Node, Shape> acc, Map<Node, Shape> shapesMap, Graph shapesGraph, Node shNode,
+                                       Predicate<Node> implicitClassTarget) {
         if ( acc.containsKey(shNode) )
             return acc.get(shNode);
         if ( DEBUG )
             OUT.incIndent();
-        Shape shape = parseShape(shapesMap, shapesGraph, shNode);
+        Shape shape = parseShape(shapesMap, shapesGraph, shNode, implicitClassTarget);
         if ( acc != null )
             acc.put(shNode, shape);
         if ( DEBUG )
@@ -242,8 +251,13 @@ public class ShapesParser {
      */
 
     public static Shape parseShape(Map<Node, Shape> shapesMap, Graph shapesGraph, Node shNode) {
+        return parseShape(shapesMap, shapesGraph, shNode, shape -> isImplicitClassTarget(shapesGraph, shape));
+    }
+
+    private static Shape parseShape(Map<Node, Shape> shapesMap, Graph shapesGraph, Node shNode,
+                                    Predicate<Node> implicitClassTarget) {
         Set<Node> traversed = new HashSet<>();
-        Shape shape = parseShapeStep(traversed, shapesMap, shapesGraph, shNode);
+        Shape shape = parseShapeStep(traversed, shapesMap, shapesGraph, shNode, implicitClassTarget);
         return shape;
     }
 
@@ -299,9 +313,9 @@ public class ShapesParser {
     }
 
     /** parse a shape during a parsing process */
-    /*package*/ static Shape parseShapeStep(Set<Node> traversed, Map<Node, Shape> parsed, Graph shapesGraph, Node shapeNode) {
+    private static Shape parseShapeStep(Set<Node> traversed, Map<Node, Shape> parsed, Graph shapesGraph, Node shapeNode,
+                                        Predicate<Node> implicitClassTarget) {
         try {
-            // Called by Constraints
             if ( parsed.containsKey(shapeNode) )
                 return parsed.get(shapeNode);
             // Loop detection. Do before parsing.
@@ -312,7 +326,7 @@ public class ShapesParser {
             }
 
             traversed.add(shapeNode);
-            Shape shape = parseShape$(traversed, parsed, shapesGraph, shapeNode);
+            Shape shape = parseShape$(traversed, parsed, shapesGraph, shapeNode, implicitClassTarget);
             parsed.put(shapeNode, shape);
             traversed.remove(shapeNode);
             return shape;
@@ -321,12 +335,14 @@ public class ShapesParser {
         }
     }
 
-    private static Shape parseShape$(Set<Node> traversed, Map<Node, Shape> parsed, Graph shapesGraph, Node shapeNode) {
+    private static Shape parseShape$(Set<Node> traversed, Map<Node, Shape> parsed, Graph shapesGraph, Node shapeNode,
+                                     Predicate<Node> implicitClassTarget) {
         if ( DEBUG )
             OUT.printf("Parse shape : %s\n", displayStr(shapeNode));
         boolean isDeactivated = contains(shapesGraph, shapeNode, SHACL.deactivated, NodeConst.nodeTrue);
-        Collection<Target> targets = targets(shapesGraph, shapeNode);
-        List<Constraint> constraints = Constraints.parseConstraints(shapesGraph, shapeNode, parsed, traversed);
+        Collection<Target> targets = targets(shapesGraph, shapeNode, implicitClassTarget);
+        List<Constraint> constraints = Constraints.parseConstraints(shapesGraph, shapeNode,
+                node -> parseShapeStep(traversed, parsed, shapesGraph, node, implicitClassTarget));
         Severity severity = severity(shapesGraph, shapeNode);
         List<Node> messages = listSP(shapesGraph, shapeNode, SHACL.message);
 
@@ -334,7 +350,7 @@ public class ShapesParser {
             OUT.incIndent();
         // sh:Property PropertyShapes from this shape.
         // sh:node is treated as a constraint.
-        List<PropertyShape> propertyShapes = findPropertyShapes(traversed, parsed, shapesGraph, shapeNode);
+        List<PropertyShape> propertyShapes = findPropertyShapes(traversed, parsed, shapesGraph, shapeNode, implicitClassTarget);
         if ( DEBUG )
             OUT.decIndent();
 
@@ -396,7 +412,8 @@ public class ShapesParser {
         return ShaclPaths.parsePath(shapesGraph, node);
     }
 
-    private static List<PropertyShape> findPropertyShapes(Set<Node> traversed, Map<Node, Shape> parsed, Graph shapesGraph, Node shapeNode) {
+    private static List<PropertyShape> findPropertyShapes(Set<Node> traversed, Map<Node, Shape> parsed, Graph shapesGraph, Node shapeNode,
+                                                          Predicate<Node> implicitClassTarget) {
         List<Triple> propertyTriples = G.find(shapesGraph, shapeNode, SHACL.property, null).toList();
         List<PropertyShape> propertyShapes = new ArrayList<>();
         for ( Triple t : propertyTriples) {
@@ -416,13 +433,13 @@ public class ShapesParser {
                 List<Node> paths = listSP(shapesGraph, propertyShape, SHACL.path);
                 throw new ShaclParseException("Multiple sh:path on a property shape: "+displayStr(shapeNode)+" sh:property"+displayStr(propertyShape)+ " : "+paths);
             }
-            PropertyShape ps = (PropertyShape)parseShapeStep(traversed, parsed, shapesGraph, propertyShape);
+            PropertyShape ps = (PropertyShape)parseShapeStep(traversed, parsed, shapesGraph, propertyShape, implicitClassTarget);
             propertyShapes.add(ps);
         }
         return propertyShapes;
     }
 
-    private static Collection<Target> targets(Graph shapesGraph, Node shape) {
+    private static Collection<Target> targets(Graph shapesGraph, Node shape, Predicate<Node> implicitClassTarget) {
         //sh:targetClass : rdfs:Class
         //sh:targetNode : any IRI or literal
         //sh:targetObjectsOf : rdf:Property
@@ -438,15 +455,21 @@ public class ShapesParser {
         // SHACL-AF
         accTarget(x, shapesGraph, shape, TargetType.targetExtension);
 
-        // TargetType.implicitClass : some overlap with TargetOps.implicitClassTargets
-        // Explicitly sh:NodeShape or sh:PropertyShape and also subClassof* rdfs:Class.
-        if ( isShapeType(shapesGraph, shape) && isOfType(shapesGraph, shape, rdfsClass) )
+        if ( implicitClassTarget.test(shape) )
             x.add(Target.create(shape, TargetType.implicitClass, shape, null));
         return x;
     }
 
+    private static boolean isImplicitClassTarget(Graph shapesGraph, Node shape) {
+        return isShapeType(shapesGraph, shape) && isOfType(shapesGraph, shape, rdfsClass);
+    }
+
     private static boolean isShapeType(Graph shapesGraph, Node shape) {
-        return hasType(shapesGraph, shape, SHACL.NodeShape) || hasType(shapesGraph, shape, SHACL.PropertyShape);
+        if ( hasType(shapesGraph, shape, SHACL.NodeShape) || hasType(shapesGraph, shape, SHACL.PropertyShape) )
+            return true;
+        if ( !hasProperty(shapesGraph, shape, NodeConst.nodeRDFType) )
+            return false;
+        return isOfType(shapesGraph, shape, SHACL.NodeShape) || isOfType(shapesGraph, shape, SHACL.PropertyShape);
     }
 
     private static Severity severity(Graph shapesGraph, Node shNode) {
