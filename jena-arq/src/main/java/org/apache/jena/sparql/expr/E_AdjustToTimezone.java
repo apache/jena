@@ -39,7 +39,7 @@ public class E_AdjustToTimezone extends ExprFunctionN {
 
     @Override
     public Expr copy(ExprList newArgs) {
-        return new E_AdjustToTimezone(super.getArg(0), super.getArg(1));
+        return new E_AdjustToTimezone(newArgs.get(0), newArgs.size() > 1 ? newArgs.get(1) : null);
     }
 
     @Override

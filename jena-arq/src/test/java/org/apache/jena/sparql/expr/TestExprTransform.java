@@ -44,6 +44,10 @@ public class TestExprTransform
     @Test public void exprTransform_05()    { test("(regex ?a ?b ?c)", "(regex ?A ?B ?C)", et1); }
     @Test public void exprTransform_06()    { test("(regex ?a ?b)", "(regex ?A ?B)", et1); }
 
+    // GH-4545
+    @Test public void exprTransform_07()    { test("(adjust ?a ?b)", "(adjust ?A ?B)", et1); }
+    @Test public void exprTransform_08()    { test("(adjust ?a)", "(adjust ?A)", et1); }
+
 
     private void test(String string, String string2, ExprTransform et)
     {
