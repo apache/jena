@@ -38,7 +38,7 @@ import org.apache.jena.sparql.pfunction.PropFuncArg;
 import org.apache.jena.sparql.util.IterLib;
 import org.apache.jena.sparql.util.NodeFactoryExtra;
 import org.apache.jena.sparql.util.graph.GNode;
-import org.apache.jena.sparql.util.graph.GraphList;
+import org.apache.jena.system.GList;
 
 /**
  * List membership with index : property function to access list using index Usage:
@@ -57,10 +57,10 @@ public class listIndex extends ListBaseList {
         final Collection<Node> x;
         if ( !Var.isVar(memberNode) )
             // If memberNode is defined, find lists containing it.
-            x = GraphList.listFromMember(new GNode(execCxt.getActiveGraph(), memberNode));
+            x = GList.listFromMember(new GNode(execCxt.getActiveGraph(), memberNode));
         else
             // Hard. Subject unbound, no fixed member. Find every list and use BFI.
-            x = GraphList.findAllLists(execCxt.getActiveGraph());
+            x = GList.findAllLists(execCxt.getActiveGraph());
         return super.allLists(binding, x, listVar, predicate, new PropFuncArg(objectArgs, null), execCxt);
     }
 
@@ -96,7 +96,7 @@ public class listIndex extends ListBaseList {
         if ( i < 0 )
             return IterLib.noResults(execCxt);
 
-        Node n = GraphList.get(new GNode(graph, listNode), i);
+        Node n = GList.get(new GNode(graph, listNode), i);
         if ( n == null )
             return IterLib.noResults(execCxt);
         return IterLib.oneResult(binding, varMember, n, execCxt);
@@ -107,7 +107,7 @@ public class listIndex extends ListBaseList {
         int i = NodeFactoryExtra.nodeToInt(indexNode);
         if ( i < 0 )
             return IterLib.noResults(execCxt);
-        Node n = GraphList.get(new GNode(graph, listNode), i);
+        Node n = GList.get(new GNode(graph, listNode), i);
         if ( n == null )
             return IterLib.noResults(execCxt);
         if ( n.equals(memberNode) )
@@ -118,7 +118,7 @@ public class listIndex extends ListBaseList {
 
     private static QueryIterator findIndex(Graph graph, Binding binding, Node listNode, Var var, Node member, ExecutionContext execCxt) {
         // Find index of member.
-        int i = GraphList.index(new GNode(graph, listNode), member);
+        int i = GList.indexOf(new GNode(graph, listNode), member);
         if ( i < 0 )
             return IterLib.noResults(execCxt);
         Node idx = NodeFactoryExtra.intToNode(i);
@@ -128,7 +128,7 @@ public class listIndex extends ListBaseList {
     private static QueryIterator findIndexMember(Graph graph, Binding binding, Node listNode, Var varIndex, Var varMember,
                                                  ExecutionContext execCxt) {
         // Iterate over list
-        List<Node> members = GraphList.members(new GNode(graph, listNode));
+        List<Node> members = GList.listMembersForPropertyFunction(new GNode(graph, listNode));
         List<Binding> bindings = new ArrayList<>();
         for ( int i = 0 ; i < members.size() ; i++ ) {
             Node idx = NodeFactoryExtra.intToNode(i);
