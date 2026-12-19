@@ -67,7 +67,9 @@ public abstract class E_OneOfBase extends ExprFunctionN {
         // Special form.
         // Like ( expr = expr1 ) || ( expr = expr2 ) || ...
 
+        // This may error.
         NodeValue nv = expr.eval(binding, env);
+
         ExprEvalException error = null;
         for ( Expr inExpr : possibleValues ) {
             try {
