@@ -42,6 +42,7 @@ public class OptimizerStd implements Rewrite
     }
 
     /** Alternative name for compatibility only */
+    @Deprecated(forRemoval = true)
     public static final Symbol filterPlacementOldName = SystemARQ.allocSymbol("filterPlacement");
 
     @Override
