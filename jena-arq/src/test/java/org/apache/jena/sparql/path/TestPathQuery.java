@@ -84,6 +84,16 @@ public class TestPathQuery {
 
     static Graph graph3 = RDFParser.fromString(graphStr3, Lang.TTL).toGraph();
 
+    // GH-4569: Inverse sequence paths inside compound path expressions.
+    static String graphStr4 = StrUtils.strjoinNL
+            ("PREFIX : <http://example/>"
+            ,":a :p :m ."
+            ,":m :q :z ."
+            ,":a :rr :z ."
+            );
+
+    static Graph graph4 = RDFParser.fromString(graphStr4, Lang.TTL).toGraph();
+
     static final String PREFIX = "PREFIX : <http://example/> ";
 
     static PrefixMapping pmap = new PrefixMappingImpl();
@@ -125,6 +135,161 @@ public class TestPathQuery {
         // Same results for the test data, not in general.
         String qsExpected = "PREFIX : <http://example/> SELECT ?s ?o { { ?s :p ?o } UNION { ?s :p [:p ?o]} }";
         test(graph1, qsPath, qsExpected);
+    }
+
+    // ---- GH-4569: Inverse sequence inside alternation and other ungrounded paths.
+
+    @Test public void testPathByQuery_inverseSeqAlt_01() {
+        String qsPath     = PREFIX+"SELECT ?x ?y { ?x (^(:p/:q))|:rr ?y }";
+        String qsExpected = PREFIX+"SELECT ?x ?y { { ?x ^(:p/:q) ?y } UNION { ?x :rr ?y } }";
+        test(graph4, qsPath, qsExpected);
+        testResults(graph4, qsPath,
+                    "(table"
+                    +"  (row (?x :z) (?y :a))"
+                    +"  (row (?x :a) (?y :z))"
+                    +")");
+    }
+
+    @Test public void testPathByQuery_inverseSeqAlt_02() {
+        // Swapped alternation order.
+        String qsPath     = PREFIX+"SELECT ?x ?y { ?x :rr|(^(:p/:q)) ?y }";
+        String qsExpected = PREFIX+"SELECT ?x ?y { { ?x :rr ?y } UNION { ?x ^(:p/:q) ?y } }";
+        test(graph4, qsPath, qsExpected);
+    }
+
+    @Test public void testPathByQuery_inverseSeqAlt_03() {
+        // Both operands are inverse sequences.
+        Graph g = RDFParser.fromString(StrUtils.strjoinNL
+                ("PREFIX : <http://example/>"
+                ,":a :p :m ."
+                ,":m :q :z ."
+                ,":b :r :n ."
+                ,":n :s :w ."
+                ), Lang.TTL).toGraph();
+        String qsPath     = PREFIX+"SELECT ?x ?y { ?x (^(:p/:q))|(^(:r/:s)) ?y }";
+        String qsExpected = PREFIX+"SELECT ?x ?y { { ?x ^(:p/:q) ?y } UNION { ?x ^(:r/:s) ?y } }";
+        test(g, qsPath, qsExpected);
+        testResults(g, qsPath,
+                    "(table"
+                    +"  (row (?x :z) (?y :a))"
+                    +"  (row (?x :w) (?y :b))"
+                    +")");
+    }
+
+    @Test public void testPathByQuery_inverseSeqAlt_04() {
+        // Longer inverse sequences (left-associated and right-grouped).
+        Graph g = RDFParser.fromString(StrUtils.strjoinNL
+                ("PREFIX : <http://example/>"
+                ,":a :p :m1 ."
+                ,":m1 :q :m2 ."
+                ,":m2 :r :z ."
+                ,":a :rr :z ."
+                ), Lang.TTL).toGraph();
+        String qsExpected = PREFIX+"SELECT ?x ?y { { ?x ^(:p/:q/:r) ?y } UNION { ?x :rr ?y } }";
+        test(g, PREFIX+"SELECT ?x ?y { ?x (^(:p/:q/:r))|:rr ?y }", qsExpected);
+        test(g, PREFIX+"SELECT ?x ?y { ?x (^(:p/(:q/:r)))|:rr ?y }", qsExpected);
+    }
+
+    @Test public void testPathByQuery_inverseSeqAlt_05() {
+        // Nested inverse inside inverse sequence, double inverse, and inverse of alt of sequences.
+        Graph g = RDFParser.fromString(StrUtils.strjoinNL
+                ("PREFIX : <http://example/>"
+                ,":a :p :m ."
+                ,":z :q :m ."
+                ,":a :rr :z ."
+                ), Lang.TTL).toGraph();
+        test(g,
+             PREFIX+"SELECT ?x ?y { ?x (^(:p/^:q))|:rr ?y }",
+             PREFIX+"SELECT ?x ?y { { ?x ^(:p/^:q) ?y } UNION { ?x :rr ?y } }");
+
+        // Double inverse returns to forward sequence direction.
+        test(graph4,
+             PREFIX+"SELECT ?x ?y { ?x (^(^(:p/:q)))|:rr ?y }",
+             PREFIX+"SELECT ?x ?y { { ?x :p/:q ?y } UNION { ?x :rr ?y } }");
+
+        // Inverse of alternation of sequences inside alternation.
+        Graph g2 = RDFParser.fromString(StrUtils.strjoinNL
+                ("PREFIX : <http://example/>"
+                ,":a :p :m ."
+                ,":m :q :z ."
+                ,":b :r :n ."
+                ,":n :s :w ."
+                ,":c :rr :d ."
+                ), Lang.TTL).toGraph();
+        test(g2,
+             PREFIX+"SELECT ?x ?y { ?x (^((:p/:q)|(:r/:s)))|:rr ?y }",
+             PREFIX+"SELECT ?x ?y { { ?x ^(:p/:q) ?y } UNION { ?x ^(:r/:s) ?y } UNION { ?x :rr ?y } }");
+    }
+
+    @Test public void testPathByQuery_inverseSeqAlt_06() {
+        // Bound subject, bound object, both bound, and same variable on both ends.
+        testResults(graph4, PREFIX+"SELECT ?y { :z (^(:p/:q))|:rr ?y }", "(table (row (?y :a)))");
+        testResults(graph4, PREFIX+"SELECT ?y { :a (^(:p/:q))|:rr ?y }", "(table (row (?y :z)))");
+        testResults(graph4, PREFIX+"SELECT ?x { ?x (^(:p/:q))|:rr :a }", "(table (row (?x :z)))");
+        testResults(graph4, PREFIX+"SELECT ?x { ?x (^(:p/:q))|:rr :z }", "(table (row (?x :a)))");
+        assertEquals(1, rowCount(graph4, PREFIX+"SELECT * { :z (^(:p/:q))|:rr :a }"));
+        assertEquals(1, rowCount(graph4, PREFIX+"SELECT * { :a (^(:p/:q))|:rr :z }"));
+
+        // Same variable at both ends (cycle via inverse sequence).
+        Graph cycle = RDFParser.fromString(StrUtils.strjoinNL
+                ("PREFIX : <http://example/>"
+                ,":a :p :m ."
+                ,":m :q :a ."
+                ,":b :rr :b ."
+                ), Lang.TTL).toGraph();
+        testResults(cycle, PREFIX+"SELECT ?x { ?x (^(:p/:q))|:rr ?x }",
+                    "(table"
+                    +"  (row (?x :a))"
+                    +"  (row (?x :b))"
+                    +")");
+    }
+
+    @Test public void testPathByQuery_inverseSeqAlt_07() {
+        // Multiplicity: duplicates from multiple paths and across alternation branches are preserved.
+        Graph diamond = RDFParser.fromString(StrUtils.strjoinNL
+                ("PREFIX : <http://example/>"
+                ,":a :p :m1 ."
+                ,":m1 :q :z ."
+                ,":a :p :m2 ."
+                ,":m2 :q :z ."
+                ,":z :rr :a ."
+                ,":b :p :n1 ."
+                ,":n1 :q :w ."
+                ,":b :p :n2 ."
+                ,":n2 :q :w ."
+                ), Lang.TTL).toGraph();
+        String qsPath     = PREFIX+"SELECT ?x ?y { ?x (^(:p/:q))|:rr ?y }";
+        String qsExpected = PREFIX+"SELECT ?x ?y { { ?x ^(:p/:q) ?y } UNION { ?x :rr ?y } }";
+        test(diamond, qsPath, qsExpected);
+        // 3 rows for (:z, :a) (2 from ^(:p/:q) + 1 from :rr) and 2 rows for (:w, :b)
+        assertEquals(5, rowCount(diamond, qsPath));
+    }
+
+    @Test public void testPathByQuery_inverseSeqOneOrMore() {
+        // Inverse sequence under '+' also calculates the starting set in reverse direction.
+        Graph chain = RDFParser.fromString(StrUtils.strjoinNL
+                ("PREFIX : <http://example/>"
+                ,":a :p :m1 ."
+                ,":m1 :q :b ."
+                ,":b :p :m2 ."
+                ,":m2 :q :c ."
+                ), Lang.TTL).toGraph();
+        testResults(chain, PREFIX+"SELECT ?x ?y { ?x (^(:p/:q))+ ?y }",
+                    "(table"
+                    +"  (row (?x :b) (?y :a))"
+                    +"  (row (?x :c) (?y :b))"
+                    +"  (row (?x :c) (?y :a))"
+                    +")");
+    }
+
+    @Test public void testPathByQuery_inverseSeqOptionalStep() {
+        // Inverse sequence containing a zero-or-one step inside alternation.
+        test(graph4,
+             PREFIX+"SELECT ?x ?y { ?x (^(:p?/:q))|:rr ?y }",
+             PREFIX+"SELECT ?x ?y { { ?x ^(:p?/:q) ?y } UNION { ?x :rr ?y } }");
+        test(graph4,
+             PREFIX+"SELECT ?x ?y { ?x (^(:p/:q?))|:rr ?y }",
+             PREFIX+"SELECT ?x ?y { { ?x ^(:p/:q?) ?y } UNION { ?x :rr ?y } }");
     }
 
     @Test public void testZeroPath_emptyGraph_01() {
