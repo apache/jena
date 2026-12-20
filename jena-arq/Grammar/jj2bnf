@@ -15,12 +15,6 @@
 ## See the License for the specific language governing permissions and
 ## limitations under the License.
 
-## TODO (2024)
-## [ ] Why does ruleBodyStr have a newline?
-
-## Consider rewriting, preserving the inlining.
-## Parse lines (and continuation lines). Fixup.
-
 # Grammar into BNF text
 # Reads in sparql.txt and the tokens.txt file
 
@@ -30,7 +24,7 @@ if ( $#ARGV != 1 )
     exit 1 ;
 }
 
-$WithNumbers = 1 ;
+$WithNumbers = 0 ;
 
 $/ = undef ;
 # Just table or full page.
@@ -183,6 +177,8 @@ for $r (@rules) {
         print "\n";
         print "\@terminals\n";
         print "\n" ;
+	## IRIREF/IRIref fixup
+	$ruleBodyStr =~ s/<UCHAR>/UCHAR/;
     }
     ## First part of output.
     ## $rlabel = '[' . $ruleNum .  ']' ;
