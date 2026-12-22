@@ -145,6 +145,19 @@ public class TestDatasetMonitor
         check(dsgChanges, 1, 1, 0, 0) ;
     }
 
+    @Test public void countChanges_09_clear() {
+        DatasetGraph dsgBase = DatasetGraphFactory.create() ;
+        ChangesCounter dsgChanges = new ChangesCounter() ;
+        DatasetGraph dsg = new DatasetGraphTextMonitor(dsgBase, dsgChanges) ;
+
+        check(dsgChanges, 0, 0, 0, 0) ;
+        dsg.add(quad1) ;
+        dsg.add(quad2) ;
+        dsg.clear() ;
+        check(dsgChanges, 2, 2, 0, 0) ;
+        assertTrue(dsg.isEmpty()) ;
+    }
+
     @Test public void captureChanges_01() {
         DatasetGraph dsgBase = DatasetGraphFactory.create() ;
         ChangesCapture dsgCapture = new ChangesCapture() ;

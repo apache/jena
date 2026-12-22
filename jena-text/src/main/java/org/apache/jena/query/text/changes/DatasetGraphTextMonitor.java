@@ -28,6 +28,7 @@ import static org.apache.jena.sparql.core.GraphView.createNamedGraph;
 import java.util.Iterator;
 import java.util.List;
 
+import org.apache.jena.atlas.iterator.Iter;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.Triple;
@@ -167,11 +168,18 @@ public class DatasetGraphTextMonitor extends DatasetGraphWrapper {
             Iterator<Quad> iter = find(g, s, p, o);
             // Materialize - stops possible ConcurrentModificationExceptions
             List<Quad> some = take(iter, SLICE);
+            Iter.close(iter);
             for ( Quad q : some )
                 delete$(q);
             if ( some.size() < SLICE )
                 break;
         }
+    }
+
+    @Override
+    public void clear() {
+        deleteAny(Node.ANY, Node.ANY, Node.ANY, Node.ANY);
+        super.clear();
     }
 
     @Override
@@ -187,8 +195,9 @@ public class DatasetGraphTextMonitor extends DatasetGraphWrapper {
 
     @Override
     public void removeGraph(Node gn) {
-        // super.removeGraph(gn) ;
         deleteAny(gn, Node.ANY, Node.ANY, Node.ANY);
+        if ( gn != null )
+            super.removeGraph(gn);
     }
 
     private void record(TextQuadAction action, Node g, Node s, Node p, Node o) {
