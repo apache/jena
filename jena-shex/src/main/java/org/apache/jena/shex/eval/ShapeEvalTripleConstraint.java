@@ -27,35 +27,30 @@ import java.util.stream.Collectors;
 import org.apache.jena.atlas.lib.StreamOps;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.Triple;
+import org.apache.jena.shex.eval.ShapeEval.DirectedArc;
 import org.apache.jena.shex.expressions.ShapeExpression;
 import org.apache.jena.shex.expressions.TripleConstraint;
 import org.apache.jena.shex.sys.ReportItem;
 import org.apache.jena.shex.sys.ValidationContext;
-import org.apache.jena.system.G;
 
 /*package*/ class ShapeEvalTripleConstraint {
 
     /** Triple Constraint, with cardinality */
-    static boolean matchesCardinalityTC(ValidationContext vCxt, Set<Triple> matchables, Node node,
+    static boolean matchesCardinalityTC(ValidationContext vCxt, Set<DirectedArc> matchables, Node node,
                                         TripleConstraint tripleConstraint, Set<Node> extras) {
         Node predicate = tripleConstraint.getPredicate();
-        if ( tripleConstraint.reverse() ) {
-            // [shex] A bit of a fudge.
-            matchables = G.find(vCxt.getData(), null, predicate, node).toSet();
-        } else {
-            if ( ! matchables.stream().allMatch(t->predicate.equals(t.getPredicate())) ) {
-                // Other predicates present.
-                return false;
-            }
+        boolean reverse = tripleConstraint.reverse();
+        if ( ! matchables.stream().allMatch(arc -> arc.reverse() == reverse && predicate.equals(arc.predicate())) ) {
+            // Other predicates or opposite direction present.
+            return false;
         }
-        // Find same predicate.
-        Set<Triple> triples = StreamOps.toSet(matchables.stream().filter(t->predicate.equals(t.getPredicate())));
+        Set<Triple> triples = StreamOps.toSet(matchables.stream().map(DirectedArc::triple));
         int min = tripleConstraint.min();
         int max = tripleConstraint.max();
         ShapeExpression shExpr = tripleConstraint.getShapeExpression();
 
         Set<Triple> positive = triples.stream().filter(t->{
-            Node v = tripleConstraint.reverse() ? t.getSubject() : t.getObject();
+            Node v = reverse ? t.getSubject() : t.getObject();
             return shExpr.satisfies(vCxt, v);
         }).collect(Collectors.toSet());
 
@@ -64,8 +59,8 @@ import org.apache.jena.system.G;
             vCxt.reportEntry(new ReportItem("Cardinality violation (min="+min+"): "+N, null));
             return false;
         }
-        // Remove extras.
-        if ( extras == null || ! extras.contains(predicate) ) {
+        // Remove extras (EXTRA applies to outgoing arcs only).
+        if ( reverse || extras == null || ! extras.contains(predicate) ) {
             if ( positive.size() != triples.size() )
                 // Something did not match.
                 return false;
@@ -76,7 +71,7 @@ import org.apache.jena.system.G;
             return false;
         }
 
-        boolean b = tripleConstraint.testSemanticActions(vCxt, matchables);
+        boolean b = tripleConstraint.testSemanticActions(vCxt, triples);
         if ( ! b )
             return false;
 

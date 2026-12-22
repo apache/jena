@@ -27,7 +27,8 @@ import org.apache.commons.collections4.ListValuedMap;
 import org.apache.commons.collections4.MultiMapUtils;
 import org.apache.jena.atlas.lib.InternalErrorException;
 import org.apache.jena.graph.Node;
-import org.apache.jena.graph.Triple;
+import org.apache.jena.shex.eval.ShapeEval.ArcKey;
+import org.apache.jena.shex.eval.ShapeEval.DirectedArc;
 import org.apache.jena.shex.expressions.TripleExprEachOf;
 import org.apache.jena.shex.expressions.TripleExpression;
 import org.apache.jena.shex.sys.ValidationContext;
@@ -35,7 +36,7 @@ import org.apache.jena.shex.sys.ValidationContext;
 /*package*/ class ShapeEvalEachOf {
     // Sufficiently large and complex so separated from ShapeEval.
 
-    /*package*/ static boolean matchesEachOf(ValidationContext vCxt, Set<Triple> matchables, Node node,
+    /*package*/ static boolean matchesEachOf(ValidationContext vCxt, Set<DirectedArc> matchables, Node node,
                                              TripleExprEachOf eachOf, Set<Node> extras) {
         /*
          * https://github.com/hsolbrig/PyShEx/blob/master/pyshex/utils/matchesEachOfEvaluator.py
@@ -54,20 +55,19 @@ import org.apache.jena.shex.sys.ValidationContext;
         // Unused: List<Set<Node>> exprIdxToPredicates = new ArrayList<>();
 
         // We use indexing for expressions because a triple expression may occur twice in the list.
-        ListValuedMap<Node, Integer> predicateToTripleExprs = MultiMapUtils.newListValuedHashMap();
+        ListValuedMap<ArcKey, Integer> arcKeyToTripleExprs = MultiMapUtils.newListValuedHashMap();
         List<TripleExpression> tripleExprs = eachOf.expressions();
 
         int N = tripleExprs.size();
         for ( int i = 0 ; i < N ; i++ ) {
             TripleExpression tExpr = tripleExprs.get(i);
-            Set<Node> pred = ShapeEval.findPredicates(vCxt, tExpr);
-            //exprIdxToPredicates.add(pred);
-            for ( Node p : pred )
-                predicateToTripleExprs.put(p, i);
+            Set<ArcKey> arcKeys = ShapeEval.findArcKeys(vCxt, tExpr);
+            for ( ArcKey k : arcKeys )
+                arcKeyToTripleExprs.put(k, i);
         }
         // -- end preparation.
 
-        List<List<Set<Triple>>> partitions = partition(matchables, tripleExprs, /*exprIdxToPredicates,*/ predicateToTripleExprs);
+        List<List<Set<DirectedArc>>> partitions = partition(matchables, tripleExprs, arcKeyToTripleExprs);
         if ( ShapeEval.DEBUG_eachOf ) {
             System.out.println("EachOf: "+eachOf);
             if ( partitions == null  )
@@ -81,16 +81,16 @@ import org.apache.jena.shex.sys.ValidationContext;
             return false;
 
         // And now eval.
-        for ( List<Set<Triple>> partition : partitions ) {
+        for ( List<Set<DirectedArc>> partition : partitions ) {
             boolean success = true;
             for ( int i = 0 ; i < N ; i++ ) {
-                Set<Triple> triples = partition.get(i);
+                Set<DirectedArc> arcs = partition.get(i);
                 TripleExpression tripleExpr = tripleExprs.get(i);
 
                 if ( ShapeEval.DEBUG_eachOf )
                     System.out.println("Partition: "+partition);
 
-                boolean b = ShapeEval.matches(vCxt, triples, node, tripleExpr, extras);
+                boolean b = ShapeEval.matches(vCxt, arcs, node, tripleExpr, extras);
                 if ( ShapeEval.DEBUG_eachOf )
                     System.out.println("    "+b);
                 if ( !b ) {
@@ -100,7 +100,7 @@ import org.apache.jena.shex.sys.ValidationContext;
             }
 
             // If this partition satisfies the nested expressions, test SemActs.
-            if ( success && eachOf.testSemanticActions(vCxt, matchables) )
+            if ( success && eachOf.testSemanticActions(vCxt, ShapeEval.triples(matchables)) )
                 return true;
         }
         return false;
@@ -108,36 +108,30 @@ import org.apache.jena.shex.sys.ValidationContext;
 
     // ---- Partition generation
     // We have to use indexes for TripleExpression because a TripleExpression may occur twice so
-    // a logical Map<TripleExpression instance, Set<Triple>> is List<Set<Triple>>
+    // a logical Map<TripleExpression instance, Set<DirectedArc>> is List<Set<DirectedArc>>
 
-    private static List<List<Set<Triple>>> partition(Collection<Triple> triples,
-                                                     List<TripleExpression> tripleExprs,
-                                                     ListValuedMap<Node, Integer> predicateToTripleExprs) {
+    private static List<List<Set<DirectedArc>>> partition(Collection<DirectedArc> arcs,
+                                                          List<TripleExpression> tripleExprs,
+                                                          ListValuedMap<ArcKey, Integer> arcKeyToTripleExprs) {
         // Any unallocateables?
-        // Can each triple be placed somewhere?
-        for ( Triple t : triples ) {
+        // Can each arc be placed somewhere?
+        for ( DirectedArc arc : arcs ) {
             // Could do in the loop below.
-            if ( ! predicateToTripleExprs.containsKey(t.getPredicate()) )
-                // Predicate of a triple can't be placed.
+            if ( ! arcKeyToTripleExprs.containsKey(arc.arcKey()) )
+                // Arc predicate/direction can't be placed.
                 return null;
         }
-//        if ( triples.stream().noneMatch(t->predicateToTripleExprs.containsKey(t.getPredicate())) )
-//            return null;
 
         // Start. One empty partition
-        List<Set<Triple>> emptyPartial = emptyPartition(tripleExprs);
-        List<List<Set<Triple>>> partials = new ArrayList<>();
+        List<Set<DirectedArc>> emptyPartial = emptyPartition(tripleExprs);
+        List<List<Set<DirectedArc>>> partials = new ArrayList<>();
         partials.add(emptyPartial);
 
-        for ( Triple t : triples ) {
-//            if ( ! predicateToTripleExprs.containsKey(t.getPredicate()) )
-//                // Predicate of a triple that can't be placed.
-//                return null;
-
-            List<List<Set<Triple>>> partials2 = new ArrayList<>();
-            // foreach partial partition, create new partitions with the triple allocated to a slot.
-            for ( List<Set<Triple>> onePartial : partials) {
-                List<List<Set<Triple>>> p = partition(t, onePartial, tripleExprs, /*exprIdxToPredicates,*/ predicateToTripleExprs);
+        for ( DirectedArc arc : arcs ) {
+            List<List<Set<DirectedArc>>> partials2 = new ArrayList<>();
+            // foreach partial partition, create new partitions with the arc allocated to a slot.
+            for ( List<Set<DirectedArc>> onePartial : partials ) {
+                List<List<Set<DirectedArc>>> p = partition(arc, onePartial, arcKeyToTripleExprs);
                 partials2.addAll(p);
             }
             partials = partials2;
@@ -145,33 +139,31 @@ import org.apache.jena.shex.sys.ValidationContext;
         return partials;
     }
 
-    private static List<List<Set<Triple>>> partition(Triple t, List<Set<Triple>> partial, List<TripleExpression> tripleExprs,
-                                                     //List<Set<Node>> exprIdxToPredicates,
-                                                     ListValuedMap<Node, Integer> predicateToTripleExprs) {
-        Node p = t.getPredicate();
-        // Places triple t can go.
-        List<Integer> places = predicateToTripleExprs.get(p);
+    private static List<List<Set<DirectedArc>>> partition(DirectedArc arc, List<Set<DirectedArc>> partial,
+                                                          ListValuedMap<ArcKey, Integer> arcKeyToTripleExprs) {
+        // Places arc can go.
+        List<Integer> places = arcKeyToTripleExprs.get(arc.arcKey());
         if ( places == null || places.isEmpty() )
             throw new InternalErrorException();
-        List<List<Set<Triple>>> result = new ArrayList<>();
+        List<List<Set<DirectedArc>>> result = new ArrayList<>();
 
         for ( int i : places ) {
             // Copy backbone.
-            List<Set<Triple>> partial2 = new ArrayList<>(partial);
+            List<Set<DirectedArc>> partial2 = new ArrayList<>(partial);
             // Clone slot.
-            Set<Triple> x = partial2.get(i);
-            Set<Triple> x2 = new HashSet<>(x);
+            Set<DirectedArc> x = partial2.get(i);
+            Set<DirectedArc> x2 = new HashSet<>(x);
             // Add.
-            x2.add(t);
+            x2.add(arc);
             partial2.set(i, x2);
             result.add(partial2);
         }
         return result;
     }
 
-    private static List<Set<Triple>> emptyPartition(List<TripleExpression> tripleExprs) {
+    private static List<Set<DirectedArc>> emptyPartition(List<TripleExpression> tripleExprs) {
         int N = tripleExprs.size();
-        List<Set<Triple>> partition = new ArrayList<>(N);
+        List<Set<DirectedArc>> partition = new ArrayList<>(N);
         for ( int i = 0 ; i < N ; i++ ) {
             partition.add(new HashSet<>());
         }

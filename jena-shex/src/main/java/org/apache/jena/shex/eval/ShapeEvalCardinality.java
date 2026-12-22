@@ -29,71 +29,92 @@ import java.util.List;
 import java.util.Set;
 
 import org.apache.jena.graph.Node;
-import org.apache.jena.graph.Triple;
+import org.apache.jena.shex.eval.ShapeEval.DirectedArc;
 import org.apache.jena.shex.expressions.TripleExprCardinality;
 import org.apache.jena.shex.sys.ValidationContext;
 
 public class ShapeEvalCardinality {
 
-    /*package*/ static boolean matchesCardinality(ValidationContext vCxt, Set<Triple> matchables, Node node, TripleExprCardinality tripleExprCard, Set<Node> extras) {
+    /*package*/ static boolean matchesCardinality(ValidationContext vCxt, Set<DirectedArc> matchables, Node node,
+                                                  TripleExprCardinality tripleExprCard, Set<Node> extras) {
         int min = tripleExprCard.min();
         int max = tripleExprCard.max();
+        if ( max >= 0 && min > max )
+            return false;
+
         if ( min == 1 && max == 1 )
             // Direct
-            return ShapeEval.matches(vCxt, matchables, node, tripleExprCard.target(), extras);
+            return ShapeEval.matches(vCxt, matchables, node, tripleExprCard.target(), extras)
+                && tripleExprCard.testSemanticActions(vCxt, ShapeEval.triples(matchables));
 
-        if ( min == 0 )
-            return true;
-
-        // Partition
-        List<List<Set<Triple>>> partitions = cardinalityPartition(matchables, min, max);
-
-        if ( ShapeEval.DEBUG_cardinalityOf  ) {
-            System.out.println("Cardinality: "+tripleExprCard);
-            if ( partitions.isEmpty() ) {
-                System.out.println("--");
-                System.out.println("<empty>");
-            }
-            System.out.println("----");
+        if ( matchables.isEmpty() ) {
+            if ( min == 0 )
+                return tripleExprCard.testSemanticActions(vCxt, Set.of());
+            // min > 0: empty set can be partitioned into min empty subsets iff target matches empty.
+            return ShapeEval.matches(vCxt, matchables, node, tripleExprCard.target(), extras)
+                && tripleExprCard.testSemanticActions(vCxt, Set.of());
         }
 
-        for ( List<Set<Triple>> partition : partitions ) {
-            boolean OK = true;
+        // matchables is non-empty: k = 0 repetitions cannot consume any triples.
+        if ( max == 0 )
+            return false;
 
-            if ( ShapeEval.DEBUG_cardinalityOf )
-                System.out.println(partition);
+        int maxK = (max < 0) ? matchables.size() : Math.min(max, matchables.size());
+        int minNonEmpty = Math.max(1, min);
 
-            // One partition
-            for ( Set<Triple> part : partition ) {
-                boolean b = ShapeEval.matches(vCxt, part, node, tripleExprCard.target(), extras);
-                if ( ShapeEval.DEBUG_cardinalityOf )
-                    System.out.println("  "+b);
-                if ( !b ) {
-                    OK = false;
-                    break;
-                }
-            }
-            if ( OK )
+        if ( matchesAnyPartition(vCxt, matchables, node, tripleExprCard, extras, minNonEmpty, maxK) )
+            return true;
+
+        // If min > 1 and target can match empty, fewer than min non-empty subsets
+        // can be padded with empty subsets to reach min repetitions.
+        if ( min > 1 && ShapeEval.matches(vCxt, Set.of(), node, tripleExprCard.target(), extras) ) {
+            int maxPadded = Math.min(min - 1, maxK);
+            if ( matchesAnyPartition(vCxt, matchables, node, tripleExprCard, extras, 1, maxPadded) )
                 return true;
         }
         return false;
     }
 
-    // A partition is a list of set of X
-    // All partitions are a list of a list of set of X
-    private static <X> List<List<Set<X>>> cardinalityPartition(Set<X> collection, int min, int max) {
-        if ( max == 1 )
-            return List.of(List.of(collection));
-        List<List<Set<X>>> results = new ArrayList<>();
+    private static boolean matchesAnyPartition(ValidationContext vCxt, Set<DirectedArc> matchables, Node node,
+                                               TripleExprCardinality tripleExprCard, Set<Node> extras,
+                                               int minK, int maxK) {
+        if ( minK > maxK )
+            return false;
+        for ( int k = minK ; k <= maxK ; k++ ) {
+            List<List<Set<DirectedArc>>> partitions = partition(matchables, k);
+            if ( partitions == null )
+                continue;
 
-        int maxK = (max < 0 ) ? collection.size() : max;
+            if ( ShapeEval.DEBUG_cardinalityOf ) {
+                System.out.println("Cardinality: "+tripleExprCard);
+                if ( partitions.isEmpty() ) {
+                    System.out.println("--");
+                    System.out.println("<empty>");
+                }
+                System.out.println("----");
+            }
 
-        for ( int k = min; k <= maxK ; k++ ) {
-            List<List<Set<X>>> allSizeK = partition(collection, k);
-            if ( allSizeK != null )
-                results.addAll(allSizeK);
+            for ( List<Set<DirectedArc>> partition : partitions ) {
+                boolean OK = true;
+
+                if ( ShapeEval.DEBUG_cardinalityOf )
+                    System.out.println(partition);
+
+                // One partition
+                for ( Set<DirectedArc> part : partition ) {
+                    boolean b = ShapeEval.matches(vCxt, part, node, tripleExprCard.target(), extras);
+                    if ( ShapeEval.DEBUG_cardinalityOf )
+                        System.out.println("  "+b);
+                    if ( !b ) {
+                        OK = false;
+                        break;
+                    }
+                }
+                if ( OK && tripleExprCard.testSemanticActions(vCxt, ShapeEval.triples(matchables)) )
+                    return true;
+            }
         }
-        return results;
+        return false;
     }
 
     // Consider using Algorithm H : Knuth using integers for the triples ()i.e. copyeds to a list)
@@ -116,6 +137,8 @@ public class ShapeEvalCardinality {
             return null;
         if ( collection.size() < k )
             return null;
+        if ( k == 1 )
+            return List.of(List.of(collection));
         // Choose an element.
         if ( collection.size() == k ) {
             // Only one way. Explode.
