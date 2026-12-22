@@ -41,6 +41,7 @@ import org.apache.jena.atlas.web.TypedInputStream;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.GraphUtil;
 import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
 import org.apache.jena.query.Query;
 import org.apache.jena.riot.*;
 import org.apache.jena.riot.system.PrefixMap;
@@ -64,6 +65,7 @@ import org.apache.jena.sparql.syntax.ElementTriplesBlock;
 import org.apache.jena.sparql.system.SerializationFactoryFinder;
 import org.apache.jena.sparql.util.Context;
 import org.apache.jena.update.UpdateException;
+import org.apache.jena.util.iterator.ExtendedIterator;
 
 /** Implementation of general purpose update request execution */
 public class UpdateEngineWorker implements UpdateVisitor {
@@ -337,11 +339,32 @@ public class UpdateEngineWorker implements UpdateVisitor {
         gsAddTriples(dsg, src, dest);
     }
 
+    private static final long GS_ADD_SPILL_THRESHOLD = 10_000;
+
     /** Add triples from src to dest */
     protected static void gsAddTriples(DatasetGraph dsg, Target src, Target dest) {
         Graph gSrc = graphOrThrow(dsg, src);
         Graph gDest = graphOrThrow(dsg, dest);
-        GraphOps.addAll(gDest, gSrc.find());
+        // Buffer source triples before writing to destination so mutations to gDest
+        // cannot interfere with an open iterator on gSrc.
+        ThresholdPolicy<Triple> policy = ThresholdPolicyFactory.count(GS_ADD_SPILL_THRESHOLD);
+        DataBag<Triple> bag = BagFactory.newDefaultBag(policy, SerializationFactoryFinder.tripleSerializationFactory());
+        try {
+            ExtendedIterator<Triple> iter = gSrc.find();
+            try {
+                bag.addAll(iter);
+            } finally {
+                Iter.close(iter);
+            }
+            Iterator<Triple> bagIter = bag.iterator();
+            try {
+                GraphOps.addAll(gDest, bagIter);
+            } finally {
+                Iter.close(bagIter);
+            }
+        } finally {
+            bag.close();
+        }
     }
 
     /** Clear target */
