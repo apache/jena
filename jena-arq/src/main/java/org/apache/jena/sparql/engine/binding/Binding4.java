@@ -45,7 +45,6 @@ public class Binding4 extends BindingBase {
     private final Var  var4;
     private final Node value4;
 
-
     /*package*/ Binding4(Binding _parent, Var var1, Node value1, Var var2, Node value2, Var var3, Node value3, Var var4, Node value4) {
         super(_parent);
         this.var1 = Objects.requireNonNull(var1);
@@ -70,7 +69,6 @@ public class Binding4 extends BindingBase {
         action.accept(var3, value3);
         action.accept(var4, value4);
     }
-
 
     protected Var getVar1(int idx) {
         if ( idx == 0 )
