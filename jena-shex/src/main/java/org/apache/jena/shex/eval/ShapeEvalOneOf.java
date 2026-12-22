@@ -21,17 +21,18 @@
 
 package org.apache.jena.shex.eval;
 
+import java.util.List;
 import java.util.Set;
 
 import org.apache.jena.graph.Node;
-import org.apache.jena.graph.Triple;
+import org.apache.jena.shex.eval.ShapeEval.DirectedArc;
 import org.apache.jena.shex.expressions.TripleExpression;
 import org.apache.jena.shex.expressions.TripleExprOneOf;
 import org.apache.jena.shex.sys.ValidationContext;
 
 /*package*/ class ShapeEvalOneOf {
 
-    static boolean matchesOneOf(ValidationContext vCxt, Set<Triple> matchables, Node node, TripleExprOneOf oneOf, Set<Node> extras) {
+    static boolean matchesOneOf(ValidationContext vCxt, Set<DirectedArc> matchables, Node node, TripleExprOneOf oneOf, Set<Node> extras) {
         //XOR semantics
         //        int matchCount = 0;
         //        for ( TripleExpression tripleExpr : oneOf.expressions() ) {
@@ -47,8 +48,15 @@ import org.apache.jena.shex.sys.ValidationContext;
         //        return oneOf.expressions().stream().anyMatch(ex->matches(vCxt, matchables, node, ex, extras));
 
         // OR semantics
-        for ( TripleExpression tripleExpr : oneOf.expressions() ) {
-            if ( ShapeEval.matches(vCxt, matchables, node, tripleExpr, extras) ) {
+        List<TripleExpression> expressions = oneOf.expressions();
+        if ( expressions.size() == 1 ) {
+            return ShapeEval.matches(vCxt, matchables, node, expressions.get(0), extras)
+                && oneOf.testSemanticActions(vCxt, ShapeEval.triples(matchables));
+        }
+        for ( TripleExpression tripleExpr : expressions ) {
+            ValidationContext vCxtBranch = vCxt.create();
+            if ( ShapeEval.matches(vCxtBranch, matchables, node, tripleExpr, extras)
+                 && oneOf.testSemanticActions(vCxtBranch, ShapeEval.triples(matchables)) ) {
                 return true;
             }
         }

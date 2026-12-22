@@ -58,37 +58,81 @@ public class ShapeEval {
         return shapeExpr.satisfies(vCxt, node);
     }
 
-    /*package*/ public static boolean matchesTripleExpr(ValidationContext vCxt, TripleExpression tripleExpr, Node node, Set<Node> extras, boolean closed) {
-//        Set<Triple> neigh = new HashSet<>();
-//        Set<Triple> arcsOut = new HashSet<>();
-//        Set<Triple> arcsIn = new HashSet<>();
-//        arcsOut(arcsOut, vCxt.getData(), node);
-//        arcsIn(arcsIn, vCxt.getData(), node);
-//        neigh.addAll(arcsOut);
-//        neigh.addAll(arcsIn);
+    /*package*/ record DirectedArc(Triple triple, boolean reverse) {
+        Node predicate() { return triple.getPredicate(); }
+        ArcKey arcKey() { return new ArcKey(triple.getPredicate(), reverse); }
+    }
 
+    /*package*/ record ArcKey(Node predicate, boolean reverse) {}
+
+    /*package*/ static Set<Triple> triples(Set<DirectedArc> arcs) {
+        return toSet(arcs.stream().map(DirectedArc::triple));
+    }
+
+    /*package*/ public static boolean matchesTripleExpr(ValidationContext vCxt, TripleExpression tripleExpr, Node node, Set<Node> extras, boolean closed) {
         Set<Triple> arcsOut = new HashSet<>();
         arcsOut(arcsOut, vCxt.getData(), node);
-        Set<Node> predicates = findPredicates(vCxt, tripleExpr);
-        Set<Triple> matchables = toSet(arcsOut.stream().filter(t->predicates.contains(t.getPredicate())));
+        Set<Triple> arcsIn = new HashSet<>();
+        arcsIn(arcsIn, vCxt.getData(), node);
+
+        Set<ArcKey> arcKeys = findArcKeys(vCxt, tripleExpr);
+        Set<TripleConstraint> outgoingExtraConstraints = null;
+        if ( extras != null && ! extras.isEmpty() ) {
+            outgoingExtraConstraints = toSet(findTripleConstraint(vCxt, tripleExpr).stream()
+                .filter(tc -> ! tc.reverse() && extras.contains(tc.getPredicate())));
+        }
+
+        Set<DirectedArc> matchables = new HashSet<>();
+        Set<Triple> matchablesOut = new HashSet<>();
+        for ( Triple t : arcsOut ) {
+            Node pred = t.getPredicate();
+            if ( arcKeys.contains(new ArcKey(pred, false)) ) {
+                matchablesOut.add(t);
+                if ( outgoingExtraConstraints != null && extras.contains(pred)
+                     && ! matchesAnyConstraint(vCxt, outgoingExtraConstraints, t) ) {
+                    // ShEx 2.1 §5.5.1: outgoing EXTRA arc matching no outgoing TripleConstraint
+                    // belongs in remainder rather than matched.
+                    continue;
+                }
+                matchables.add(new DirectedArc(t, false));
+            }
+        }
+        for ( Triple t : arcsIn ) {
+            if ( arcKeys.contains(new ArcKey(t.getPredicate(), true)) ) {
+                matchables.add(new DirectedArc(t, true));
+            }
+        }
 
         boolean b = matches(vCxt, matchables, node, tripleExpr, extras);
         if ( ! b )
             return false;
         if ( closed ) {
-            // CLOSED : no other triples.
-            Set<Triple> non_matchables = toSet(arcsOut.stream().filter(t->!matchables.contains(t)));
+            // CLOSED : no other outgoing triples.
+            Set<Triple> non_matchables = toSet(arcsOut.stream().filter(t -> !matchablesOut.contains(t)));
             if ( ! non_matchables.isEmpty() )
                 return false;
         }
         return true;
     }
 
-    static boolean matches(ValidationContext vCxt, Set<Triple> matchables, Node node, TripleExpression tripleExpr, Set<Node> extras) {
-      return matchesExpr(vCxt, matchables, node, tripleExpr, extras);
-  }
+    private static boolean matchesAnyConstraint(ValidationContext vCxt, Set<TripleConstraint> constraints, Triple t) {
+        Node pred = t.getPredicate();
+        Node obj = t.getObject();
+        for ( TripleConstraint tc : constraints ) {
+            if ( pred.equals(tc.getPredicate()) ) {
+                ShapeExpression shExpr = tc.getShapeExpression();
+                if ( shExpr == null || shExpr.satisfies(vCxt.create(), obj) )
+                    return true;
+            }
+        }
+        return false;
+    }
 
-    private static boolean matchesExpr(ValidationContext vCxt, Set<Triple> T, Node node, TripleExpression tripleExpr, Set<Node> extras) {
+    static boolean matches(ValidationContext vCxt, Set<DirectedArc> matchables, Node node, TripleExpression tripleExpr, Set<Node> extras) {
+        return matchesExpr(vCxt, matchables, node, tripleExpr, extras);
+    }
+
+    private static boolean matchesExpr(ValidationContext vCxt, Set<DirectedArc> T, Node node, TripleExpression tripleExpr, Set<Node> extras) {
         if ( tripleExpr instanceof TripleExprEachOf eachOf ) {
             return ShapeEvalEachOf.matchesEachOf(vCxt, T, node, eachOf, extras);
         }
@@ -105,12 +149,12 @@ public class ShapeEval {
             return ShapeEvalTripleConstraint.matchesCardinalityTC(vCxt, T, node, constraint, extras);
         }
         else if ( tripleExpr instanceof TripleExprNone ) {
-            return true;
+            return T.isEmpty();
         }
         throw new NotImplemented(tripleExpr.getClass().getSimpleName());
     }
 
-    private static boolean matchesTripleExprRef(ValidationContext vCxt, Set<Triple> matchables, Node node, TripleExprRef ref, Set<Node> extras) {
+    private static boolean matchesTripleExprRef(ValidationContext vCxt, Set<DirectedArc> matchables, Node node, TripleExprRef ref, Set<Node> extras) {
         Node label = ref.ref();
         if ( label == null ) {}
         TripleExpression tripleExpr = vCxt.getTripleExpression(label);
@@ -169,10 +213,10 @@ public class ShapeEval {
         return constraints;
     }
 
-    /*package*/ static Set<Node> findPredicates(ValidationContext vCxt, TripleExpression tripleExpr) {
-        Set<Node> predicates = new HashSet<>();
-        tripleExpr.visit(accumulator(vCxt.getShapes(), predicates, TripleConstraint::getPredicate));
-        return predicates;
+    /*package*/ static Set<ArcKey> findArcKeys(ValidationContext vCxt, TripleExpression tripleExpr) {
+        Set<ArcKey> arcKeys = new HashSet<>();
+        tripleExpr.visit(accumulator(vCxt.getShapes(), arcKeys, tc -> new ArcKey(tc.getPredicate(), tc.reverse())));
+        return arcKeys;
     }
 
     private static <X> TripleExprVisitor accumulator(ShexSchema shapes, Set<X> acc, Function<TripleConstraint, X> mapper) {
