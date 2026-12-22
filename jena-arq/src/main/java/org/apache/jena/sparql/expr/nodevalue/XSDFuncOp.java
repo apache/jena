@@ -1663,6 +1663,8 @@ public class XSDFuncOp
     }
 
     private static DateTimeStruct parseAnyDT(NodeValue nv) {
+        if ( !nv.hasDateTime() )
+            return null;
         String lex = nv.asNode().getLiteralLexicalForm();
         if ( nv.isDateTime() )
             return DateTimeStruct.parseDateTime(lex);
@@ -1684,11 +1686,10 @@ public class XSDFuncOp
     }
 
     private static DateTimeStruct parseTime(NodeValue nv) {
-        String lex = nv.asNode().getLiteralLexicalForm();
         if ( nv.isDateTime() )
-            return DateTimeStruct.parseDateTime(lex);
+            return DateTimeStruct.parseDateTime(nv.asNode().getLiteralLexicalForm());
         else if ( nv.isTime() )
-            return DateTimeStruct.parseTime(lex);
+            return DateTimeStruct.parseTime(nv.asNode().getLiteralLexicalForm());
         else
             throw new ExprEvalException("Not a datatype for time");
     }
