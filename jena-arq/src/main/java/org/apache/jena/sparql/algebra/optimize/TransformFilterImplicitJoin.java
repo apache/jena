@@ -296,13 +296,23 @@ public class TransformFilterImplicitJoin extends TransformCopy {
         }
 
         if (op instanceof OpUnion) {
-        	// True only if for any pairs that affect the pattern both variables occur
-        	Set<Var> fixedVars = OpVars.fixedVars(op);
-        	for (Pair<Var, Var> pair : joins) {
-        		if (fixedVars.contains(pair.getLeft()) && !fixedVars.contains(pair.getRight())) return false;
-        		if (!fixedVars.contains(pair.getLeft()) && fixedVars.contains(pair.getRight())) return false;
-        	}
-        	return true;
+            OpUnion opUnion = (OpUnion) op;
+            if (!safeToTransform(joins, varsEquality, opUnion.getLeft())
+                    || !safeToTransform(joins, varsEquality, opUnion.getRight()))
+                return false;
+
+            // True only if for any pairs mentioned in the union both variables
+            // are fixed across every branch of the union
+            Collection<Var> mentionedVars = OpVars.mentionedVars(op);
+            Set<Var> fixedVars = OpVars.fixedVars(op);
+            for (Pair<Var, Var> pair : joins) {
+                Var left = pair.getLeft();
+                Var right = pair.getRight();
+                if ((mentionedVars.contains(left) || mentionedVars.contains(right))
+                        && (!fixedVars.contains(left) || !fixedVars.contains(right)))
+                    return false;
+            }
+            return true;
         }
 
         // Not safe unless filter variables are mentioned on the LHS.

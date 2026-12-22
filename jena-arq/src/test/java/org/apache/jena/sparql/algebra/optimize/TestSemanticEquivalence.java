@@ -130,6 +130,40 @@ public class TestSemanticEquivalence {
     }
 
     @Test
+    public void implicitJoinEvaluation4() {
+        Dataset ds = DatasetFactory.createTxnMem();
+        try {
+            Node a = NodeFactory.createURI("urn:example:a");
+            Node p = NodeFactory.createURI("urn:example:p");
+            Node b = NodeFactory.createURI("urn:example:b");
+            Node c = NodeFactory.createURI("urn:example:c");
+            Node q = NodeFactory.createURI("urn:example:q");
+            Node d = NodeFactory.createURI("urn:example:d");
+            Node g = NodeFactory.createURI("urn:example:g");
+            Node r = NodeFactory.createURI("urn:example:r");
+            Node h = NodeFactory.createURI("urn:example:h");
+            Node g1 = NodeFactory.createURI("urn:example:g1");
+
+            DatasetGraph dsg = ds.asDatasetGraph();
+            dsg.add(Quad.defaultGraphNodeGenerated, a, p, b);
+            dsg.add(Quad.defaultGraphNodeGenerated, c, q, d);
+            dsg.add(g1, g, r, h);
+
+            String query =
+                "SELECT * WHERE {\n" +
+                "  { ?s2 <urn:example:p> ?o3 }\n" +
+                "  UNION\n" +
+                "  { ?s7 <urn:example:q> ?o8 }\n" +
+                "  FILTER(?s2 = ?s7)\n" +
+                "  GRAPH ?g { }\n" +
+                "}";
+            test(query, ds, ARQ.optFilterImplicitJoin, 0);
+        } finally {
+            ds.close();
+        }
+    }
+
+    @Test
     public void implicitLeftJoinEvaluation1() {
         String query = "SELECT * WHERE { ?x <http://p1> ?o1 . OPTIONAL { ?y <http://p2> ?o2 . FILTER(?x = ?y) } }";
         test(query, implJoin, ARQ.optImplicitLeftJoin, 3);
@@ -160,6 +194,41 @@ public class TestSemanticEquivalence {
 
         String alg1 = "(leftjoin (bgp (?x ?p ?o)) (bgp (?y ?p1 ?o1) (?y ?p2 ?z)) ((= ?x ?y) (= ?x ?z) (= ?y ?z)))";
         testAsAlgebra(alg1, implJoin, ARQ.optImplicitLeftJoin, 5);
+    }
+
+    @Test
+    public void implicitLeftJoinEvaluation4() {
+        Dataset ds = DatasetFactory.createTxnMem();
+        try {
+            Node x = NodeFactory.createURI("urn:example:x");
+            Node r = NodeFactory.createURI("urn:example:r");
+            Node o = NodeFactory.createURI("urn:example:o");
+            Node a = NodeFactory.createURI("urn:example:a");
+            Node p = NodeFactory.createURI("urn:example:p");
+            Node b = NodeFactory.createURI("urn:example:b");
+            Node c = NodeFactory.createURI("urn:example:c");
+            Node q = NodeFactory.createURI("urn:example:q");
+            Node d = NodeFactory.createURI("urn:example:d");
+
+            DatasetGraph dsg = ds.asDatasetGraph();
+            dsg.add(Quad.defaultGraphNodeGenerated, x, r, o);
+            dsg.add(Quad.defaultGraphNodeGenerated, a, p, b);
+            dsg.add(Quad.defaultGraphNodeGenerated, c, q, d);
+
+            String query =
+                "SELECT * WHERE {\n" +
+                "  ?x <urn:example:r> ?o .\n" +
+                "  OPTIONAL {\n" +
+                "    { ?s2 <urn:example:p> ?o3 }\n" +
+                "    UNION\n" +
+                "    { ?s7 <urn:example:q> ?o8 }\n" +
+                "    FILTER(?s2 = ?s7)\n" +
+                "  }\n" +
+                "}";
+            test(query, ds, ARQ.optImplicitLeftJoin, 1);
+        } finally {
+            ds.close();
+        }
     }
 
     /**
