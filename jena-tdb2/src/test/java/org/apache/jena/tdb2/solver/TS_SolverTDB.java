@@ -28,6 +28,7 @@ import org.junit.platform.suite.api.Suite;
 @SelectClasses({
 
     TestSolverTDB.class
+    , TestQuadGraphTDB2.class
     , TestStats.class
 })
 

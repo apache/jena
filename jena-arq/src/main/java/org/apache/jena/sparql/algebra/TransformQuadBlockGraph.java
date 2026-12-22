@@ -23,6 +23,7 @@ package org.apache.jena.sparql.algebra;
 
 import java.util.Deque ;
 
+import org.apache.jena.graph.Node ;
 import org.apache.jena.sparql.algebra.AlgebraQuad.QuadSlot ;
 import org.apache.jena.sparql.algebra.op.OpBGP;
 import org.apache.jena.sparql.algebra.op.OpQuadBlock;
@@ -39,6 +40,9 @@ public class TransformQuadBlockGraph extends TransformQuadGraph
 
     @Override
     public Op transform(OpBGP opBGP) {
-        return OpQuadBlock.create(getNode(), opBGP.getPattern()) ;
+        Node gn = getNode() ;
+        if ( gn == null )
+            return opBGP ;
+        return OpQuadBlock.create(gn, opBGP.getPattern()) ;
     }
 }
