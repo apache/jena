@@ -151,8 +151,83 @@ public class TestTransformQuads
 
 
     @Test public void quadsSubquery1() { test ( "{ GRAPH ?g { { SELECT ?x WHERE { ?x ?p ?g } } } }",
-                                                  "(project (?x)",
-                                                  "  (quadpattern (quad ?g ?x ?/p ?/g)))"); }
+                                                  "(graph ?g",
+                                                  "  (project (?x)",
+                                                  "    (bgp (triple ?x ?/p ?/g))))"); }
+
+    @Test public void quadsSubquery2() { test ( "{ GRAPH ?g { { SELECT ?s WHERE { ?s ?p ?o } LIMIT 1 } } }",
+                                                  "(graph ?g",
+                                                  "  (slice _ 1",
+                                                  "    (project (?s)",
+                                                  "      (bgp (triple ?s ?/p ?/o)))))"); }
+
+    @Test public void quadsSubqueryNestedGraph() { test ( "{ GRAPH ?g1 { { SELECT * WHERE { GRAPH ?g2 { ?s ?p ?o } } } } }",
+                                                          "(graph ?g1",
+                                                          "  (quadpattern (quad ?g2 ?s ?p ?o)))"); }
+
+    @Test public void quadsGraphValues() { test ( "{ GRAPH ?g { VALUES ?s { <http://example/s1> } } }",
+                                                  "(graph ?g",
+                                                  "  (table (vars ?s) (row [?s <http://example/s1>])))"); }
+
+    @Test public void quadsGraphBindOnly() { test ( "{ GRAPH ?g { BIND(1 AS ?x) } }",
+                                                    "(graph ?g",
+                                                    "  (extend ((?x 1))",
+                                                    "    (table unit)))"); }
+
+    @Test public void quadsGraphEmpty() { test ( "{ GRAPH ?g {} }",
+                                                 "(datasetnames ?g)"); }
+
+    @Test public void quadsGraphOuterQuadizedInnerSubquery() {
+        test ( "{ GRAPH ?g1 { ?s ?p ?o GRAPH ?g2 { { SELECT ?x WHERE { ?x ?q ?y } } } } }",
+               "(sequence",
+               "  (quadpattern (quad ?g1 ?s ?p ?o))",
+               "  (graph ?g2",
+               "    (project (?x)",
+               "      (bgp (triple ?x ?/q ?/y)))))");
+    }
+
+    @Test public void quadsGraphSiblingBgpAndSubquery() {
+        test ( "{ GRAPH ?g { ?s ?p ?o { SELECT ?x WHERE { ?x ?q ?y } } } }",
+               "(graph ?g",
+               "  (sequence",
+               "    (bgp (triple ?s ?p ?o))",
+               "    (project (?x)",
+               "      (bgp (triple ?x ?/q ?/y)))))");
+    }
+
+    @Test public void quadsGraphUnionWithValues() {
+        test ( "{ GRAPH ?g { { ?s ?p ?o } UNION { VALUES ?s { <http://example/s1> } } } }",
+               "(graph ?g",
+               "  (union",
+               "    (bgp (triple ?s ?p ?o))",
+               "    (table (vars ?s) (row [?s <http://example/s1>]))))");
+    }
+
+    @Test public void quadsGraphOptionalOnly() {
+        test ( "{ GRAPH ?g { OPTIONAL { ?s ?p ?o } } }",
+               "(graph ?g",
+               "  (conditional",
+               "    (table unit)",
+               "    (bgp (triple ?s ?p ?o))))");
+    }
+
+    @Test public void quadsGraphMinusDisjoint() {
+        test ( "{ GRAPH ?g { ?s ?p ?o MINUS { ?a ?b ?c } } }",
+               "(graph ?g",
+               "  (minus",
+               "    (bgp (triple ?s ?p ?o))",
+               "    (bgp (triple ?a ?b ?c))))");
+    }
+
+    @Test public void quadsBlockSubquery() {
+        Query q = QueryFactory.create("SELECT * WHERE { GRAPH ?g { { SELECT ?x WHERE { ?x ?p ?g } } } }");
+        Op op = Algebra.toQuadBlockForm(Algebra.optimize(Algebra.compile(q)));
+        Op expected = SSE.parseOp(StrUtils.strjoinNL(
+            "(graph ?g",
+            "  (project (?x)",
+            "    (bgp (triple ?x ?/p ?/g))))"));
+        assertEquals(expected, op);
+    }
 
 
 
