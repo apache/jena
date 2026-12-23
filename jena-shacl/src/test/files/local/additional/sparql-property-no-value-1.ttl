@@ -1,0 +1,79 @@
+## Licensed under the terms of http://www.apache.org/licenses/LICENSE-2.0
+
+## GH-4468: a SPARQL-based constraint (sh:sparql) on a property shape is
+## evaluated once per focus node, including focus nodes with no value
+## for the path. It is not evaluated once per value node.
+
+PREFIX ex: <http://jena.apache.org/shacl/tests/>
+PREFIX mf: <http://www.w3.org/2001/sw/DataAccess/tests/test-manifest#>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX sh: <http://www.w3.org/ns/shacl#>
+PREFIX sht: <http://www.w3.org/ns/shacl-test#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+
+ex:LabelShape
+  rdf:type sh:NodeShape ;
+  sh:targetClass ex:Thing ;
+  sh:property ex:LabelPropertyShape .
+
+ex:LabelPropertyShape
+  sh:path rdfs:label ;
+  sh:sparql [
+      sh:message "No English label" ;
+      sh:select """
+        SELECT $this
+        WHERE {
+          FILTER NOT EXISTS {
+            $this $PATH ?value .
+            FILTER (langMatches(lang(?value), "en"))
+          }
+        }"""
+    ] .
+
+ex:a rdf:type ex:Thing ; rdfs:label "A"@en .              # Conforms
+ex:b rdf:type ex:Thing ; rdfs:label "B"@fr .              # Violation
+ex:c rdf:type ex:Thing .                                  # Violation (no label)
+ex:d rdf:type ex:Thing ; rdfs:label "D"@fr, "D"@de .      # One violation, not one per value
+
+<>
+  rdf:type mf:Manifest ;
+  mf:entries ( <sparql-property-no-value-001> )
+.
+
+<sparql-property-no-value-001>
+  rdf:type sht:Validate ;
+  rdfs:label "sh:sparql on a property shape, focus node with no value for the path" ;
+  mf:action [
+      sht:dataGraph <> ;
+      sht:shapesGraph <> ;
+    ] ;
+  mf:result <report> .
+
+<report>
+  rdf:type sh:ValidationReport ;
+  sh:conforms false ;
+  sh:result [
+      rdf:type sh:ValidationResult ;
+      sh:focusNode ex:b ;
+      sh:resultPath rdfs:label ;
+      sh:resultSeverity sh:Violation ;
+      sh:sourceConstraintComponent sh:SPARQLConstraintComponent ;
+      sh:sourceShape ex:LabelPropertyShape ;
+    ] ;
+  sh:result [
+      rdf:type sh:ValidationResult ;
+      sh:focusNode ex:c ;
+      sh:resultPath rdfs:label ;
+      sh:resultSeverity sh:Violation ;
+      sh:sourceConstraintComponent sh:SPARQLConstraintComponent ;
+      sh:sourceShape ex:LabelPropertyShape ;
+    ] ;
+  sh:result [
+      rdf:type sh:ValidationResult ;
+      sh:focusNode ex:d ;
+      sh:resultPath rdfs:label ;
+      sh:resultSeverity sh:Violation ;
+      sh:sourceConstraintComponent sh:SPARQLConstraintComponent ;
+      sh:sourceShape ex:LabelPropertyShape ;
+    ] .
