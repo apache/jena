@@ -77,6 +77,13 @@ public class TestOpVars
         fixed(s, "id", ".0", ".1");
     }
 
+    // GH-4593: UNDEF in VALUES - the variable is in the table header but not in every row.
+    @Test public void opvars_fixed_table_1() { fixed("(table (vars ?x ?y) (row [?x 1] [?y 2]) (row [?x 3] [?y 4]))", "x", "y"); }
+    @Test public void opvars_fixed_table_2() { fixed("(table (vars ?x ?y) (row [?x 1]) (row [?x 3] [?y 4]))", "x"); }
+    @Test public void opvars_fixed_table_3() { fixed("(table (vars ?x) (row) (row [?x 0]))"); }
+    @Test public void opvars_fixed_table_4() { fixed("(join (bgp (?s :p ?x)) (table (vars ?x ?y) (row) (row [?x 0] [?y 1])))", "s", "x"); }
+    @Test public void opvars_visible_table_1() { visible("(table (vars ?x ?y) (row [?x 1]) (row [?x 3] [?y 4]))", "x", "y"); }
+
     private static void visible(String string, String... vars)
     {
         Op op = SSE.parseOp(string);
