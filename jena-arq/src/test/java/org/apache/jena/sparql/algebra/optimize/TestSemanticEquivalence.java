@@ -129,6 +129,22 @@ public class TestSemanticEquivalence {
         testAsAlgebra(alg1, implJoin, ARQ.optFilterImplicitJoin, 0);
     }
 
+    // GH-4593
+    @Test
+    public void filterPlacementValuesUndef1() {
+        String query = "SELECT * WHERE { VALUES ?s { <http://a> <http://c> } OPTIONAL { ?s <http://p2> ?v } FILTER(bound(?v)) VALUES ?v { UNDEF 0 } }";
+        // From UNDEF: (a, "object"). From 0: (c, 0)
+        test(query, implJoin, ARQ.optFilterPlacement, 2);
+    }
+
+    // GH-4593
+    @Test
+    public void filterPlacementValuesUndef2() {
+        // Duplicate row: matched by UNDEF and by "object"
+        String query = "SELECT * WHERE { VALUES ?s { <http://a> <http://b> } OPTIONAL { ?s <http://p2> ?v } FILTER(isLiteral(?v)) VALUES ?v { UNDEF 'object' } }";
+        test(query, implJoin, ARQ.optFilterPlacement, 4);
+    }
+
     @Test
     public void implicitLeftJoinEvaluation1() {
         String query = "SELECT * WHERE { ?x <http://p1> ?o1 . OPTIONAL { ?y <http://p2> ?o2 . FILTER(?x = ?y) } }";

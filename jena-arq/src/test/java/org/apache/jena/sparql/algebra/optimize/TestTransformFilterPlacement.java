@@ -1129,6 +1129,35 @@ public class TestTransformFilterPlacement {
     }
 
 
+    // GH-4593: ?v is not bound in every row of the table so the filter can not be evaluated there.
+    @Test public void place_join_table_undef_1() {
+        testNoChange(StrUtils.strjoinNL
+            ("(filter (bound ?v)"
+            ,"  (join"
+            ,"    (leftjoin (table (vars ?s) (row [?s :s])) (bgp (?s :p ?v)))"
+            ,"    (table (vars ?v) (row) (row [?v 0]))"
+            ,"))"
+            ));
+    }
+
+    @Test public void place_join_table_undef_2() {
+        // Every row has a value for ?v.
+        String in = StrUtils.strjoinNL
+            ("(filter (bound ?v)"
+            ,"  (join"
+            ,"    (leftjoin (table (vars ?s) (row [?s :s])) (bgp (?s :p ?v)))"
+            ,"    (table (vars ?v) (row [?v 1]) (row [?v 0]))"
+            ,"))"
+            );
+        String out = StrUtils.strjoinNL
+            ("(join"
+            ,"  (leftjoin (table (vars ?s) (row [?s :s])) (bgp (?s :p ?v)))"
+            ,"  (filter (bound ?v) (table (vars ?v) (row [?v 1]) (row [?v 0])))"
+            ,")"
+            );
+        test(in, out);
+    }
+
     public static void testNoChange(String input) {
         test(input, null);
     }
