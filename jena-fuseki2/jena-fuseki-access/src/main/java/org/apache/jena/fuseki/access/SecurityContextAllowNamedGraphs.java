@@ -30,7 +30,7 @@ import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.Quad;
 import org.apache.jena.sparql.exec.QueryExec;
 
-/** A {@link SecurityContext} that allows access to the default graph but not named graphs. */
+/** A {@link SecurityContext} that allows access to the named graphs but not the default graph. */
 public class SecurityContextAllowNamedGraphs implements SecurityContext {
 
     public SecurityContextAllowNamedGraphs() {}
