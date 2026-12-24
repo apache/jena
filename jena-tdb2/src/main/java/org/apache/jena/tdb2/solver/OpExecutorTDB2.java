@@ -52,7 +52,6 @@ import org.apache.jena.tdb2.solver.skipscan.SkipScanRewrite;
 import org.apache.jena.tdb2.store.DatasetGraphTDB;
 import org.apache.jena.tdb2.store.GraphTDB;
 import org.apache.jena.tdb2.store.NodeId;
-import org.apache.jena.tdb2.sys.SystemTDB;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -97,11 +96,15 @@ public class OpExecutorTDB2 extends OpExecutor
     // And if their duplicates, likely to be cached.
     // Need to work with SolverLib which wraps the NodeId bindings with a converter.
 
+    protected boolean canUseSkipScan() {
+        return SkipScanRewrite.canUseSkipScan(execCxt.getContext());
+    }
+
     @Override
     protected QueryIterator execute(OpDistinct opDistinct, QueryIterator input) {
         if ( isForTDB ) {
-            boolean isSkipScanEnabled = execCxt.getContext().isTrueOrUndef(SystemTDB.symSkipScan);
-            if ( isSkipScanEnabled ) {
+            boolean canUseSkipScan = canUseSkipScan();
+            if ( canUseSkipScan ) {
                 Op rewritten = SkipScanRewrite.tryRewriteAsSkipScan(opDistinct);
                 if (rewritten != null && !opDistinct.equals(rewritten)) {
                     return exec(rewritten, input);
@@ -115,8 +118,8 @@ public class OpExecutorTDB2 extends OpExecutor
     @Override
     protected QueryIterator execute(OpGroup opGroup, QueryIterator input) {
         if ( isForTDB ) {
-            boolean isSkipScanEnabled = execCxt.getContext().isTrueOrUndef(SystemTDB.symSkipScan);
-            if ( isSkipScanEnabled ) {
+            boolean canUseSkipScan = canUseSkipScan();
+           if ( canUseSkipScan ) {
                 Op rewritten = SkipScanRewrite.tryRewriteAsSkipScan(opGroup);
                 if (rewritten != null) {
                     return exec(rewritten, input);

@@ -65,7 +65,6 @@ public class TestBPTreeDistinctKeys extends TestBPTreeModes {
 
     public static final int[] TREE_ORDERS = new int[] { 2, 4 };
 
-
     private static Stream<Arguments> provideArgs() {
         List<Arguments> list =new ArrayList<>();
         boolean[] modes = new boolean[] { true, false };
@@ -129,14 +128,7 @@ public class TestBPTreeDistinctKeys extends TestBPTreeModes {
     }
 
     @Test
-    @Disabled("SELECT DISTINCT ?zz { ?s ?p ?o } can result in 0 length prefixes")
     public void bptree_distinct_by_key_bad_01() {
-        BPlusTree bpt = makeRangeIndex(this.treeOrder, 0);
-        assertThrows(IllegalArgumentException.class, ()->bpt.distinctByKeyPrefix(0));
-    }
-
-    @Test
-    public void bptree_distinct_by_key_bad_02() {
         BPlusTree bpt = makeRangeIndex(this.treeOrder, 0);
         assertThrows(IllegalArgumentException.class, ()->bpt.distinctByKeyPrefix(6));
     }
@@ -313,6 +305,32 @@ public class TestBPTreeDistinctKeys extends TestBPTreeModes {
         verifyAllRecordsReturned(bpt, iter, expected);
     }
 
+    @Test
+    public void bptree_distinct_by_zero_length_key_on_empty_data() {
+        BPlusTree bpt = makeRangeIndex(this.treeOrder, 0);
+        // A 0-length prefix makes all keys equal by prefix
+        // On an empty index we expect an empty result
+        Iterator<Record> iter = bpt.distinctByKeyPrefix(0);
+        List<Integer> actual = toIntList(iter);
+        List<Integer> expected = toIntList();
+        assertEquals(expected, actual);
+    }
+
+    @Test
+    public void bptree_distinct_by_zero_length_key_on_non_empty_data() {
+        BPlusTree bpt = makeRangeIndex(this.treeOrder, 0);
+        // Same keys as 04 BUT add a few additional keys that are close to them such that their prefixes
+        // are the same
+        int[] keys = new int[] { 0, 1, 2, 3, 4, 536870912, 536870913, 1073741284, 1073741285, 1610612736, 1610612737 };
+        testInsert(bpt, keys);
+        // A 0-length prefix makes all keys equal by prefix
+        // On an non-empty ordered index we expect exactly the first/lowest key
+        Iterator<Record> iter = bpt.distinctByKeyPrefix(0);
+        List<Integer> actual = toIntList(iter);
+        List<Integer> expected = toIntList(0);
+        assertEquals(expected, actual);
+    }
+
     private void verifyAllRecordsReturned(BPlusTree bpt, Iterator<Record> iter, List<Integer> expected) {
         List<Integer> actual = toIntList(iter);
         for (int i = 0; i < expected.size(); i++) {
@@ -350,5 +368,4 @@ public class TestBPTreeDistinctKeys extends TestBPTreeModes {
             // Ignore errors trying to dump debug output
         }
     }
-
 }

@@ -50,8 +50,19 @@ import org.apache.jena.sparql.expr.aggregate.AggSampleDistinct;
 import org.apache.jena.sparql.expr.aggregate.AggSumDistinct;
 import org.apache.jena.sparql.expr.aggregate.Aggregator;
 import org.apache.jena.sparql.expr.aggregate.AggregatorFactory;
+import org.apache.jena.sparql.util.Context;
+import org.apache.jena.tdb2.sys.SystemTDB;
 
 public class SkipScanRewrite {
+
+    /** Returns true iff
+     *  {@link SystemTDB#symSkipScan} is undef or true
+     *  and {@link SystemTDB#symTupleFilter is undef. */
+    public static boolean canUseSkipScan(Context cxt) {
+        boolean isSkipScanEnabled = cxt.isTrueOrUndef(SystemTDB.symSkipScan);
+        boolean hasNoTupleFilter = cxt.isUndef(SystemTDB.symTupleFilter);
+        return isSkipScanEnabled && hasNoTupleFilter;
+    }
 
     /**
      * Returns true iff the argument matches the structure below.
