@@ -38,6 +38,7 @@ import org.apache.jena.sparql.algebra.op.*;
 import org.apache.jena.sparql.core.BasicPattern;
 import org.apache.jena.sparql.core.Var;
 import org.apache.jena.sparql.core.VarExprList;
+import org.apache.jena.sparql.engine.binding.Binding;
 import org.apache.jena.sparql.expr.ExprAggregator;
 import org.apache.jena.sparql.expr.ExprVars;
 import org.apache.jena.sparql.pfunction.PropFuncArg;
@@ -195,6 +196,19 @@ public class OpVars
             Set<Var> right = fixedVars(x.getRight());
             Set<Var> r = SetUtils.intersection(left,  right);
             acc.addAll(r);
+        }
+
+        @Override
+        public void visit(OpTable op) {
+            // UNDEF: a variable can be in the table header but not have a value in
+            // every row. Only variables bound in all rows are fixed.
+            Set<Var> vars = new HashSet<>(op.getTable().getVars());
+            Iterator<Binding> rows = op.getTable().rows();
+            while ( rows.hasNext() && ! vars.isEmpty() ) {
+                Binding row = rows.next();
+                vars.removeIf(v -> ! row.contains(v));
+            }
+            acc.addAll(vars);
         }
 
         @Override
