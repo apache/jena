@@ -88,7 +88,6 @@ abstract public class PathEngine
 
     // protected abstract void doOne(Path pathStep, Node node, Collection<Node> output) ;
 
-    // Because for SP? or ?PO, no duplicates occur, so works for both strategies.
     protected final Iterator<Node> doOne(Node node, Node property) {
         Iterator<Node> iter2 = null ;
         if ( direction() ) {
