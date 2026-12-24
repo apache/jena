@@ -70,4 +70,12 @@ public abstract class AbstractTestNodeTable
     @Test public void nodetable_07()    { testNode("'x'^^<http://example/dt>"); }
     @Test public void nodetable_08()    { testNode("'نواف'"); }
     @Test public void nodetable_09()    { testNode("'نواف'"); }
+
+    // Integers at, and beyond, the limits of a 64 bit signed long.
+    @Test public void nodetable_10()    { testNode("9223372036854775807"); }
+    @Test public void nodetable_11()    { testNode("-9223372036854775808"); }
+    @Test public void nodetable_12()    { testNode("9223372036854775808"); }
+    @Test public void nodetable_13()    { testNode("-9223372036854775809"); }
+    @Test public void nodetable_14()    { testNode("123456789012345678901230"); }
+    @Test public void nodetable_15()    { testNode("-123456789012345678901230"); }
 }
