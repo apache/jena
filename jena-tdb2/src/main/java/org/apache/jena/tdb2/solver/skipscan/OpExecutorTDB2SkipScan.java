@@ -251,14 +251,13 @@ public class OpExecutorTDB2SkipScan {
             if (execCxt.getDataset() instanceof DatasetGraphTDB ds) {
                 table = ds.getQuadTable().getNodeTupleTable();
             }
-        } else {
-            throw new IllegalArgumentException("Unexpected tuple length: " + tupleLength);
         }
 
         // Defensive guard: If future changes ever break tuple/table length pairing then
         // fail over to the general machinery rather than match against misaligned index columns.
-        if (table != null && table.getTupleLen() != tupleLength)
+        if (table != null && table.getTupleLen() != tupleLength) {
             return null;
+        }
 
         return table;
     }
