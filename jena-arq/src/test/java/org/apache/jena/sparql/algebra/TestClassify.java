@@ -279,6 +279,17 @@ public class TestClassify
     @Test public void testClassify_LeftJoin_10()
     { classifyLJ("{ ?s ?p ?x OPTIONAL { SELECT ?s { ?s ?p ?o } } }", false) ; }
 
+    // GH-4496: a DISTINCT/REDUCED subquery on the right side must be evaluated
+    // independently, otherwise its deduplication sees the left rows too.
+    @Test public void testClassify_Join_Distinct_01()
+    { classifyJ("{ ?s :p :o . { SELECT DISTINCT ?s WHERE { ?s :p :o } } }", false) ; }
+
+    @Test public void testClassify_Join_Distinct_02()
+    { classifyJ("{ { SELECT DISTINCT ?s WHERE { ?s :p :o } } ?s :p :o }", true) ; }
+
+    @Test public void testClassify_Join_Reduced_01()
+    { classifyJ("{ ?s :p :o . { SELECT REDUCED ?s WHERE { ?s :p :o } } }", false) ; }
+
     /**
      * Can linearize with BIND present provided mentioned vars are also on RHS
      */
