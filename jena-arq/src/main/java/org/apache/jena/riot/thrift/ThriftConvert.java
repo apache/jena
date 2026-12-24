@@ -103,9 +103,12 @@ public class ThriftConvert
             // Conservative - no derived types.
             if ( rdt.isValid(lex)) {
                 try {
-                    long v = ((Number)node.getLiteralValue()).longValue();
-                    term.setValInteger(v);
-                    return true;
+                    BigInteger bigInt = new BigInteger(lex.trim());
+                    if ( bigInt.compareTo(MAX_I) <= 0 && bigInt.compareTo(MIN_I) >= 0 ) {
+                        // This check makes sure that bigInt.longValue() is safe
+                        term.setValInteger(bigInt.longValue());
+                        return true;
+                    }
                 }
                 // Out of range for the type, not a long etc etc.
                 catch (Throwable ex) { }

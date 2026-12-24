@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.Test;
 
+import org.apache.jena.datatypes.xsd.XSDDatatype;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.rdf.model.impl.Util;
@@ -227,6 +228,50 @@ public class TestThriftTerm {
         RDF_Term rt = testTermValue("50e-6");
         assertTrue(rt.isSetValDouble());
         assertEquals(50e-6, rt.getValDouble(), 0.001e6);
+    }
+
+    // Integers at, and beyond, the limits of a 64 bit signed long.
+    @Test public void term_value_30() {
+        // Long.MAX_VALUE
+        RDF_Term rt = testTermValue("'9223372036854775807'^^xsd:integer");
+        assertTrue(rt.isSetValInteger());
+        assertEquals(Long.MAX_VALUE, rt.getValInteger());
+    }
+
+    @Test public void term_value_31() {
+        // Long.MIN_VALUE
+        RDF_Term rt = testTermValue("'-9223372036854775808'^^xsd:integer");
+        assertTrue(rt.isSetValInteger());
+        assertEquals(Long.MIN_VALUE, rt.getValInteger());
+    }
+
+    @Test public void term_value_32() {
+        // Long.MAX_VALUE + 1
+        testIntegerAsLiteral("9223372036854775808");
+    }
+
+    @Test public void term_value_33() {
+        // Long.MIN_VALUE - 1
+        testIntegerAsLiteral("-9223372036854775809");
+    }
+
+    @Test public void term_value_34() {
+        testIntegerAsLiteral("123456789012345678901230");
+    }
+
+    @Test public void term_value_35() {
+        testIntegerAsLiteral("-123456789012345678901230");
+    }
+
+    // An integer that does not fit in valInteger is encoded by lexical form and datatype.
+    private void testIntegerAsLiteral(String lex) {
+        Node node = NodeFactory.createLiteralDT(lex, XSDDatatype.XSDinteger);
+        RDF_Term rt = testTerm(node, prefixMap, true);
+        assertTrue(rt.isSetLiteral());
+        assertEquals(lex, rt.getLiteral().getLex());
+        assertEquals("xsd", rt.getLiteral().getDtPrefix().getPrefix());
+        assertEquals("integer", rt.getLiteral().getDtPrefix().getLocalName());
+        assertEquals(node, ThriftConvert.convert(rt, prefixMap));
     }
 
     private RDF_Term testTermValue(String str) {
