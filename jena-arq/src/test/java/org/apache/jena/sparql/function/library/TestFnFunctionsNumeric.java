@@ -62,6 +62,25 @@ public class TestFnFunctionsNumeric {
     // counter-intuitive -- would fail if float/double not translated to decimal
     @Test public void exprRoundHalfEven_08()    { test("fn:round-half-to-even('150.015'^^xsd:float, 2)",     NodeValue.makeFloat((float)150.01)); }
 
+    // Large precision which are beyond int range -  nothing should be round, so value remains unchanged
+    @Test public void exprRoundHalfEven_09() { test("fn:round-half-to-even(1.234, 4294967296)",   NodeValue.makeDecimal("1.234")); }
+    @Test public void exprRoundHalfEven_10() { test("fn:round-half-to-even(1.234, 2147483648)",   NodeValue.makeDecimal("1.234")); }
+    @Test public void exprRoundHalfEven_11() { test("fn:round-half-to-even(1.234, 100000000000000000000)", NodeValue.makeDecimal("1.234")); }
+
+    // Large negative precision should round to zero
+    @Test public void exprRoundHalfEven_12() { test("fn:round-half-to-even(1.234, -4294967296)",  NodeValue.makeDecimal("0")); }
+    @Test public void exprRoundHalfEven_13() { test("fn:round-half-to-even(1.234, -100000000000000000000)", NodeValue.makeDecimal("0")); }
+
+    //  For other  types
+    @Test public void exprRoundHalfEven_14() { test("fn:round-half-to-even(1234, 4294967296)",     NodeValue.makeInteger(1234)); }
+    @Test public void exprRoundHalfEven_15() { test("fn:round-half-to-even(1234, -4294967296)",    NodeValue.makeInteger(0)); }
+    @Test public void exprRoundHalfEven_16() { test("fn:round-half-to-even(1.234e0, 4294967296)",  NodeValue.makeDouble(1.234e0)); }
+
+    // For example bug mentioned in issue
+    @Test public void exprRound_10() { test("fn:round(1.234, 4294967296)",  NodeValue.makeDecimal("1.234")); }
+    @Test public void exprRound_11() { test("fn:round(1.234, 2147483648)",  NodeValue.makeDecimal("1.234")); }
+    @Test public void exprRound_12() { test("fn:round(1.234, -4294967296)", NodeValue.makeDecimal("0")); }
+
     public static Stream<Arguments> outOfRangeInputs() {
         return Stream.of(Arguments.of("math:pow(2,2000000000)"),
                          Arguments.of("math:pow(2000000000, 16)"),
