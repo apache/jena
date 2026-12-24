@@ -1,0 +1,29 @@
+#!/usr/bin/bash
+## Licensed under the terms of http://www.apache.org/licenses/LICENSE-2.0
+
+BASE="sparql-grammar"
+
+DEST="$HOME/W3C/rdf-star-wg/sparql-query/spec/"
+
+## Local step names
+OUT_HTML='sparql-grammar.html'
+OUT_BNF='sparql-grammar.bnf'
+
+echo "Grammar to HTML"
+
+(
+    echo "<!-- GRAMMAR -->"
+    jj2html 'sparql_12.txt' 'tokens.txt'
+    echo "<!-- GRAMMAR -->"
+) > $OUT_HTML
+
+echo "Grammar to BNF"
+
+(
+    jj2bnf 'sparql_12.txt' 'tokens.txt'
+) > $OUT_BNF
+
+# To spec
+
+cp $OUT_HTML "${DEST}/${BASE}.html"
+cp $OUT_BNF "${DEST}/${BASE}.bnf"

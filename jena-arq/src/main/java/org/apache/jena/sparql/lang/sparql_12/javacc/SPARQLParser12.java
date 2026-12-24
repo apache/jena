@@ -412,7 +412,6 @@ getQuery().setQueryAskType() ;
       DatasetClause();
     }
     WhereClause();
-    SolutionModifier();
 }
 
 // ----
