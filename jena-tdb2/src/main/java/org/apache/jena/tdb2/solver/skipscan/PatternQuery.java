@@ -227,12 +227,10 @@ public record PatternQuery(boolean distinct, List<Var> project, Node[] tuple) {
 
         NodeTransform xform = n -> {
             Node r;
-            if (n.isVariable()) {
-                r = map.computeIfAbsent(n, k -> varAlloc.allocVar());
-            } else if (n.isConcrete()) {
+            if (n.isConcrete()) {
                 r = map.computeIfAbsent(n, k -> CONST);
-            } else {
-                throw new IllegalStateException("Should never come here");
+            } else { // Treat anything non-concrete as a variable (Variable, TripleTermWithVar, ...)
+                r = map.computeIfAbsent(n, k -> varAlloc.allocVar());
             }
             return r;
         };

@@ -32,6 +32,8 @@ import org.apache.jena.sparql.algebra.op.OpFilter;
 import org.apache.jena.sparql.algebra.op.OpGroup;
 import org.apache.jena.sparql.algebra.op.OpProject;
 import org.apache.jena.sparql.algebra.op.OpQuadPattern;
+import org.apache.jena.sparql.algebra.optimize.TransformExtendCombine;
+import org.apache.jena.sparql.algebra.optimize.TransformFilterPlacement;
 import org.apache.jena.sparql.core.BasicPattern;
 import org.apache.jena.sparql.core.Var;
 import org.apache.jena.sparql.engine.join.ImmutableUniqueList;
@@ -55,9 +57,9 @@ import org.apache.jena.tdb2.sys.SystemTDB;
 
 public class SkipScanRewrite {
 
-    /** Returns true iff
-     *  {@link SystemTDB#symSkipScan} is undef or true
-     *  and {@link SystemTDB#symTupleFilter is undef. */
+    /** Returns true iff in the given context
+     *  {@link SystemTDB#symSkipScan} is undefined or true
+     *  and {@link SystemTDB#symTupleFilter} is undefined. */
     public static boolean canUseSkipScan(Context cxt) {
         boolean isSkipScanEnabled = cxt.isTrueOrUndef(SystemTDB.symSkipScan);
         boolean hasNoTupleFilter = cxt.isUndef(SystemTDB.symTupleFilter);
@@ -111,16 +113,24 @@ public class SkipScanRewrite {
      */
     public static Op tryRewriteAsSkipScan(OpDistinct op) {
         if (isSkipScanCandidate(op)) {
-            Op op1 = Transformer.transform(new TransformDistinctPlacement(), op);
+            // Filter placement may push OpFilter over OpExtend.
+            // isSkipScanCandidate() gates on single triples/quads - so no BGP break up (includeBGPs) needed at this stage.
+            Op op1 = Transformer.transform(new TransformFilterPlacement(/*includeBGPs=*/false), op);
 
-            // FIXME After Claude review #2, we may now need to merge adjacent OpExtend, OpFilter (anything else?)
+            // Combine any adjacent OpExtend's.
+            Op op2 = Transformer.transform(new TransformExtendCombine(), op1);
+
+            // Push distinct over filters and extends.
+            // Note: Applying filter-placement after distinct-placement
+            // can push filters over distinct which would prevent skip-scan application.
+            Op op3 = Transformer.transform(new TransformDistinctPlacement(), op2);
 
             TransformSkipScan xform = new TransformSkipScan();
-            Op op2 = Transformer.transform(xform, op1);
+            Op op4 = Transformer.transform(xform, op3);
 
             // Only return the transformation result if a skip scan was injected.
             if (xform.getNumAppliedSkipScanTransforms() > 0) {
-                return op2;
+                return op4;
             }
         }
         return null;

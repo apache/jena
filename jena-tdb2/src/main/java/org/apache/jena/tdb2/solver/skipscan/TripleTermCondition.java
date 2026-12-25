@@ -21,5 +21,6 @@
 
 package org.apache.jena.tdb2.solver.skipscan;
 
-/** Map the index of a column to a constant value, such as a specific Node or NodeId. */
-record ValueFilter<T>(int idx, T value) {}
+import org.apache.jena.graph.Node;
+
+record TripleTermCondition(int idx, Node tripleTerm) {}

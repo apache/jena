@@ -33,16 +33,18 @@ import org.apache.jena.sparql.core.Var;
 record TuplePatternSpec(
         Node[] tuple,
         List<Var> projection,  // Duplicate-free list of projected variables.
-        VarMap[] varMaps,
-        int[] projs,           // Indices of projected vars - get the var using tuple[projs[i]].
+        // VarMap[] varMaps,      // Primitive projections; only captures the first occurrence of a variable
+        int[] neededSlots,           // Indices of projected vars - get the var using tuple[projs[i]].
         EqualityLink[] equalityLinks,
         int neededSlotsMask) { // Bit mask of needed slots. Indices of vars that are both non-constrained and non-distinguished are omitted.
 
     @Override
     public String toString() {
-        return "IndexQuerySpec [tuple=" + Arrays.toString(tuple) + ", varMaps=" + Arrays.toString(varMaps) + ", projs="
-                + Arrays.toString(projs) + ", equalityLinks="
-                + Arrays.toString(equalityLinks) + ", neededSlots=" + Integer.toBinaryString(neededSlotsMask) + "]";
+        return "IndexQuerySpec [tuple=" + Arrays.toString(tuple) +
+                // ", varMaps=" + Arrays.toString(varMaps) +
+                ", projs=" + Arrays.toString(neededSlots) +
+                ", equalityLinks=" + Arrays.toString(equalityLinks) +
+                ", neededSlots=" + Integer.toBinaryString(neededSlotsMask) + "]";
     }
 
     public static TuplePatternSpec create(Node[] quad, List<Var> projection) {
@@ -115,7 +117,7 @@ record TuplePatternSpec(
         TuplePatternSpec result = new TuplePatternSpec(
                 quad,
                 projection,
-                Arrays.copyOf(varMaps, numVarMaps),
+                // Arrays.copyOf(varMaps, numVarMaps),
                 Arrays.copyOf(projs, numProjs),
                 equalityLinks == null ? null : Arrays.copyOf(equalityLinks, numEqualityLinks),
                 neededSlotMask);

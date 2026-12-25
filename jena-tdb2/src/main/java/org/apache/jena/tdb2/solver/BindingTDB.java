@@ -75,7 +75,6 @@ public class BindingTDB extends BindingBase
 
         Binding b = idBinding.getParentBinding();
 
-        Iterator<Var> iter = idBinding.iterator();
         for ( Var v : idBinding )
         {
             if ( b == null || ! b.contains(v) )

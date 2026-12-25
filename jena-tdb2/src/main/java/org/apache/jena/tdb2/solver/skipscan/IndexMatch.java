@@ -23,6 +23,11 @@ package org.apache.jena.tdb2.solver.skipscan;
 
 import java.util.Comparator;
 
+import org.apache.jena.atlas.lib.tuple.TupleMap;
+
+/**
+ * Result structure for matching {@link TuplePatternSpec} against a {@link TupleMap}.
+ */
 record IndexMatch(
     boolean canDoDirectDistinct,
     /** Index-space columns to filter; values come from the current query, not the cached plan. */
