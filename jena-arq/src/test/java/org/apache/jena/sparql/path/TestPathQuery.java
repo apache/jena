@@ -41,6 +41,7 @@ import org.apache.jena.riot.RDFParser;
 import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.shared.impl.PrefixMappingImpl;
 import org.apache.jena.sparql.algebra.Table;
+import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.Var;
 import org.apache.jena.sparql.engine.binding.Binding;
 import org.apache.jena.sparql.engine.binding.BindingBuilder;
@@ -83,6 +84,8 @@ public class TestPathQuery {
             );
 
     static Graph graph3 = RDFParser.fromString(graphStr3, Lang.TTL).toGraph();
+
+    static Graph graph4 = RDFParser.fromString("PREFIX : <http://example/> :a :p :b .", Lang.TTL).toGraph();
 
     static final String PREFIX = "PREFIX : <http://example/> ";
 
@@ -189,6 +192,155 @@ public class TestPathQuery {
             NodeFactory.createURI("http://example/s")));
         String qs = "PREFIX : <http://example/> SELECT * WHERE { VALUES ?v { :s } ?v :p{1} ?v }";
         assertEquals(1, rowCount(g, qs));
+    }
+
+    // ---- GH-4592: zero-length paths and values that are not in the graph.
+
+    @Test public void testZeroPath_valueNotInGraph_01() {
+        testResults(graph4, PREFIX+"SELECT * { VALUES ?s { :absent :a } { ?s :p* ?v } }",
+                    "(table"
+                    +"  (row (?s :a) (?v :a))"
+                    +"  (row (?s :a) (?v :b))"
+                    +")");
+    }
+
+    @Test public void testZeroPath_valueNotInGraph_02() {
+        testResults(graph4, PREFIX+"SELECT * { VALUES ?s { :absent :a } ?s :p? ?v }",
+                    "(table"
+                    +"  (row (?s :a) (?v :a))"
+                    +"  (row (?s :a) (?v :b))"
+                    +")");
+    }
+
+    @Test public void testZeroPath_valueNotInGraph_03() {
+        testResults(graph4, PREFIX+"SELECT * { VALUES ?s { :absent :a } ?s :p{0} ?v }",
+                    "(table"
+                    +"  (row (?s :a) (?v :a))"
+                    +")");
+    }
+
+    @Test public void testZeroPath_valueNotInGraph_04() {
+        testResults(graph4, PREFIX+"SELECT * { VALUES ?s { :absent :a } ?s :p*/:q? ?v }",
+                    "(table"
+                    +"  (row (?s :a) (?v :a))"
+                    +"  (row (?s :a) (?v :b))"
+                    +")");
+    }
+
+    @Test public void testZeroPath_valueNotInGraph_05() {
+        // The value is for the object: the path is evaluated backwards.
+        testResults(graph4, PREFIX+"SELECT * { VALUES ?v { :absent :b } ?s :p* ?v }",
+                    "(table"
+                    +"  (row (?s :a) (?v :b))"
+                    +"  (row (?s :b) (?v :b))"
+                    +")");
+    }
+
+    @Test public void testZeroPath_valueNotInGraph_06() {
+        testResults(graph4, PREFIX+"SELECT * { VALUES ?s { :absent :a } ?s :p* ?v FILTER(sameTerm(?s, ?v)) }",
+                    "(table"
+                    +"  (row (?s :a) (?v :a))"
+                    +")");
+    }
+
+    @Test public void testZeroPath_valueNotInGraph_07() {
+        // The filter is turned into a value for the variable.
+        testResults(graph4, PREFIX+"SELECT * { ?s :p* ?v FILTER(?s = :absent) }",
+                    "(table)");
+    }
+
+    @Test public void testZeroPath_valueNotInGraph_08() {
+        testResults(graph4, PREFIX+"SELECT * { BIND(:absent AS ?s) ?s :p* ?v }",
+                    "(table)");
+    }
+
+    @Test public void testZeroPath_valueNotInGraph_optional_01() {
+        testResults(graph4, PREFIX+"SELECT * { VALUES ?s { :absent :a } OPTIONAL { ?s :p* ?v } }",
+                    "(table"
+                    +"  (row (?s :absent))"
+                    +"  (row (?s :a) (?v :a))"
+                    +"  (row (?s :a) (?v :b))"
+                    +")");
+    }
+
+    @Test public void testZeroPath_valueNotInGraph_optional_02() {
+        // Same variable at both ends.
+        testResults(graph4, PREFIX+"SELECT * { VALUES ?s { :absent :a } OPTIONAL { ?s :p* ?s . BIND(1 AS ?x) } }",
+                    "(table"
+                    +"  (row (?s :absent))"
+                    +"  (row (?s :a) (?x 1))"
+                    +")");
+    }
+
+    @Test public void testZeroPath_valueNotInGraph_lateral() {
+        testResults(graph4, PREFIX+"SELECT * { VALUES ?s { :absent :a } LATERAL { ?s :p* ?v } }",
+                    "(table"
+                    +"  (row (?s :a) (?v :a))"
+                    +"  (row (?s :a) (?v :b))"
+                    +")");
+    }
+
+    @Test public void testZeroPath_valueNotInGraph_exists() {
+        testResults(graph4, PREFIX+"SELECT * { VALUES ?s { :absent :a } FILTER EXISTS { ?s :p* ?v } }",
+                    "(table"
+                    +"  (row (?s :a))"
+                    +")");
+    }
+
+    @Test public void testZeroPath_valueNotInGraph_tripleTerm() {
+        // The value is for a variable inside a triple term.
+        testResults(graph2, PREFIX+"SELECT * { VALUES ?x { :z :c } ?s :p* <<( ?x :p :d )>> }",
+                    "(table"
+                    +"  (row (?s :a) (?x :c))"
+                    +"  (row (?s :b) (?x :c))"
+                    +"  (row (?s <<( :c :p :d )>>) (?x :c))"
+                    +")");
+    }
+
+    @Test public void testZeroPath_termNotInGraph_01() {
+        // A term written in the path matches itself, in the graph or not.
+        testResults(graph4, PREFIX+"SELECT * { :absent :p* ?v }",
+                    "(table"
+                    +"  (row (?v :absent))"
+                    +")");
+    }
+
+    @Test public void testZeroPath_termNotInGraph_02() {
+        testResults(graph4, PREFIX+"SELECT * { ?s :p* :absent }",
+                    "(table"
+                    +"  (row (?s :absent))"
+                    +")");
+    }
+
+    @Test public void testZeroPath_termNotInGraph_03() {
+        // The same with a value for the variable end.
+        testResults(graph4, PREFIX+"SELECT * { VALUES ?v { :absent :a } :absent :p* ?v }",
+                    "(table"
+                    +"  (row (?v :absent))"
+                    +")");
+    }
+
+    @Test public void testZeroPath_termNotInGraph_04() {
+        testResults(graph4, PREFIX+"SELECT * { VALUES ?v { :absent :a } OPTIONAL { :absent :p* ?v . BIND(1 AS ?x) } }",
+                    "(table"
+                    +"  (row (?v :absent) (?x 1))"
+                    +"  (row (?v :a))"
+                    +")");
+    }
+
+    @Test public void testZeroPath_termNotInGraph_05() {
+        testResults(graph4, PREFIX+"SELECT (1 AS ?x) { :absent :p* :absent }",
+                    "(table"
+                    +"  (row (?x 1))"
+                    +")");
+    }
+
+    @Test public void testZeroPath_valueNotInGraph_graph() {
+        // The nodes are those of the named graph, not of the default graph.
+        String data = "PREFIX : <http://example/> :absent :p :z . :g { :a :p :b }";
+        DatasetGraph dsg = RDFParser.fromString(data, Lang.TRIG).toDatasetGraph();
+        String qs = PREFIX+"SELECT * { VALUES ?s { :absent :a } GRAPH ?g { ?s :p* ?v } }";
+        assertEquals(2, RowSetOps.count(QueryExec.dataset(dsg).query(qs).select()));
     }
 
     // ---- RDF 1.2 triple terms as path endpoints.
