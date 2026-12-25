@@ -207,6 +207,10 @@ public class OpExecutorTDB2SkipScan {
                     canDoDirectDistinct = false;
                 }
             } else {
+                // Different triple term IDs can yield identical projected bindings.
+                if (SolverLib.isTripleTermWithVars(node)) {
+                    canDoDirectDistinct = false;
+                }
                 if (residualColumns == null) {
                     residualColumns = new int[idxLen - j];
                 }
@@ -348,7 +352,7 @@ public class OpExecutorTDB2SkipScan {
         RangeIndex rangeIndex = tupleIndexRecord.getRangeIndex();
         BPlusTree bpt = (BPlusTree)rangeIndex;
 
-        Tuple<NodeId> pattern = TupleFactory.create(map.tuple());
+        Tuple<NodeId> pattern = TupleFactory.create(map.prefixMatchTuple());
 
         RecordFactory rf = rangeIndex.getRecordFactory();
         Record minRecord = record(rf, pattern, false);
@@ -422,6 +426,8 @@ public class OpExecutorTDB2SkipScan {
         } else {
             // tripleTermConditions requires both the tuple and the binding level.
             bindingIt = Iter.mapRemove(nodeIdIt, tuple -> {
+                // A long run of non-matches may be consumed by one hasNext().
+                checkCancelSignal(execCxt);
                 BindingNodeId b = new BindingNodeId();
                 putVarBindings(proj, tuple, b);
                 Binding p = new BindingTDB(b, nodeTable);
@@ -492,7 +498,7 @@ public class OpExecutorTDB2SkipScan {
             Node node = rawNodeTuple[tupleSlot];
             slimNodeTuple[i] = node;
 
-            if (node.isConcrete()) {
+            if (node.isConcrete()) { // Also matches concrete triple terms.
                 NodeId nodeId = nodeTable.getNodeIdForNode(node);
                 if (NodeId.isDoesNotExist(nodeId)) {
                     // Empty result set
@@ -513,10 +519,10 @@ public class OpExecutorTDB2SkipScan {
                 prefixGatheringOpen = false;
 
                 if (node.isVariable()) {
-                    if (lookup.projection().contains(node)) {
+                    if ((lookup.intermediateProjectionMask() & (1 << tupleSlot)) != 0) {
                         projs[numProjs++] = new VarMap(i, Var.alloc(node));
                     }
-                } else if (node.isTripleTerm()) {
+                } else if (node.isTripleTerm()) { // Implied: a matching  triple term is *with variables*.
                     if (tripleTermConditions == null) {
                         tripleTermConditions = new TripleTermCondition[numNeededSlots];
                     }

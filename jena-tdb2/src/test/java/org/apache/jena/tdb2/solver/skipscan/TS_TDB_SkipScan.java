@@ -44,6 +44,8 @@ import org.junit.platform.suite.api.Suite;
     , Test14_AddResourceObjectsAsSubjects.class
     , TestSkipScanGateFilterUnderBind.class
     , TestSkipScanGraphContext.class
+    , TestSkipScanTripleTerms.class
+    , TestSkipScanExecutionContext.class
 })
 public class TS_TDB_SkipScan {
 }

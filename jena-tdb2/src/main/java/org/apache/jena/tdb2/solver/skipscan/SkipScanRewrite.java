@@ -113,7 +113,11 @@ public class SkipScanRewrite {
      */
     public static Op tryRewriteAsSkipScan(OpDistinct op) {
         if (isSkipScanCandidate(op)) {
-            // Filter placement may push OpFilter over OpExtend.
+
+            // After quad conversion, a filter on the graph variable can move below
+            // the inner of two dependent BINDs. Combining the now adjacent extends
+            // then lets us push DISTINCT past both.
+            // See TestSkipScanExecutionContext.filterBetweenDependentBindsAfterQuadConversion().
             // isSkipScanCandidate() gates on single triples/quads - so no BGP break up (includeBGPs) needed at this stage.
             Op op1 = Transformer.transform(new TransformFilterPlacement(/*includeBGPs=*/false), op);
 

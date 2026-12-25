@@ -38,6 +38,7 @@ import org.apache.jena.sparql.engine.ExecutionContext;
 import org.apache.jena.sparql.engine.QueryIterator;
 import org.apache.jena.sparql.engine.iterator.QueryIterFailed;
 import org.apache.jena.sparql.engine.iterator.QueryIterPeek;
+import org.apache.jena.sparql.engine.iterator.QueryIterRoot;
 import org.apache.jena.sparql.engine.main.OpExecutor;
 import org.apache.jena.sparql.engine.main.OpExecutorFactory;
 import org.apache.jena.sparql.engine.main.QC;
@@ -102,6 +103,10 @@ public class OpExecutorTDB2 extends OpExecutor
 
     @Override
     protected QueryIterator execute(OpDistinct opDistinct, QueryIterator input) {
+        // Root projection must discard unprojected initial bindings. Skip scan
+        // merges the input back into each result for correlated subqueries.
+        if ( input instanceof QueryIterRoot && !input.isJoinIdentity() )
+            return super.execute(opDistinct, input);
         if ( isForTDB ) {
             boolean canUseSkipScan = canUseSkipScan();
             if ( canUseSkipScan ) {
