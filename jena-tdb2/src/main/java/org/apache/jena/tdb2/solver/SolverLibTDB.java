@@ -92,6 +92,11 @@ public class SolverLibTDB
         return binding -> SolverLibTDB.convert(binding, nodeTable);
     }
 
+    /** View a binding through the node table, including TDB's normalization of inline values. */
+    public static Binding asTDBBinding(Binding binding, NodeTable nodeTable) {
+        return convToBinding(convert(binding, nodeTable), nodeTable);
+    }
+
     /** Binding {@literal ->} BindingNodeId, given a NodeTable */
     static BindingNodeId convert(Binding binding, NodeTable nodeTable) {
         if ( binding instanceof BindingTDB bindingTDB )

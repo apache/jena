@@ -79,6 +79,33 @@ public class TestSkipScanTripleTerms {
         check(TWO_TERMS, "SELECT (COUNT(DISTINCT ?s) AS ?n) { ?x :q <<( ?s :p ?o )>> }", 1);
     }
 
+    private static final String INLINE_INTEGERS = """
+        :r :q <<( :a :p "01"^^xsd:integer )>>, <<( :a :p 1 )>>, <<( :a :p "+1"^^xsd:integer )>> .
+        """;
+
+    @Test
+    public void distinctInlineIntegerInTripleTerm() {
+        check(INLINE_INTEGERS, "SELECT DISTINCT ?o { ?x :q <<( :a :p ?o )>> }", 1);
+    }
+
+    @Test
+    public void countDistinctInlineIntegerInTripleTerm() {
+        check(INLINE_INTEGERS, "SELECT (COUNT(DISTINCT ?o) AS ?n) { ?x :q <<( :a :p ?o )>> }", 1);
+    }
+
+    @Test
+    public void substituteInlineIntegerInTripleTerm() {
+        // The solver substitutes the inline value 1, which does not match the stored spelling "01".
+        check("""
+            :r :q <<( :a :p "01"^^xsd:integer )>>, <<( :a :p 2 )>> .
+            """, """
+            SELECT * {
+                VALUES ?o { "01"^^xsd:integer 2 }
+                { SELECT DISTINCT ?x ?o { ?x :q <<( :a :p ?o )>> } }
+            }
+            """, 1);
+    }
+
     @Test
     public void unboundProjection() {
         check(TWO_TERMS, "SELECT DISTINCT ?absent { ?x :q <<( ?s :p ?o )>> }", 1);
