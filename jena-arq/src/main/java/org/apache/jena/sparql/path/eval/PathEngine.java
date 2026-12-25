@@ -42,7 +42,7 @@ import org.apache.jena.sparql.path.eval.PathEvaluator.FilterExclude ;
 import org.apache.jena.sparql.pfunction.* ;
 import org.apache.jena.sparql.util.Context ;
 import org.apache.jena.sparql.util.graph.GraphContainerUtils ;
-import org.apache.jena.sparql.util.graph.GraphList ;
+import org.apache.jena.system.GList ;
 import org.apache.jena.sparql.vocabulary.ListPFunction ;
 import org.apache.jena.vocabulary.RDFS ;
 
@@ -186,7 +186,7 @@ abstract public class PathEngine
         if ( doingRDFSmember && RDFSmember.equals(p) )
             return GraphContainerUtils.rdfsMember(graph, s, o) ;
         if ( doingListMember && ListMember.equals(p) )
-            return GraphList.listMember(graph, s, o) ;
+            return GList.listMember(graph, s, o) ;
         // Potentially just allow the cases above.
         //return graph.find(s, p, o) ;
         return graphFind2(graph, s, p, o, context) ;

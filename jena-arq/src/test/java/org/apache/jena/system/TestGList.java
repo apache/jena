@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.util.List;
 import java.util.Iterator;
 import java.util.ArrayList;
+import java.util.Set;
 import java.util.function.BiConsumer;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +34,14 @@ import org.junit.jupiter.api.Test;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
+import org.apache.jena.graph.Triple;
+import org.apache.jena.atlas.iterator.Iter;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFParser;
+import org.apache.jena.sparql.core.BasicPattern;
 import org.apache.jena.sparql.graph.GraphZero;
 import org.apache.jena.sparql.sse.SSE;
+import org.apache.jena.sparql.util.graph.GNode;
 import org.apache.jena.sys.JenaSystem;
 import org.apache.jena.vocabulary.RDF;
 
@@ -211,6 +216,64 @@ public class TestGList {
         boolean b = GList.isWellformedList(graph, list);
         assertFalse(b);
         assertThrows(RDFDataException.class,  ()->GList.isWellformedListEx(graph, list));
+    }
+
+    @Test public void glist_listMember_cyclic_01() {
+        String graphStr = """
+                :x rdf:first 'A' ; rdf:rest :x .
+                """;
+        Graph graph = graph(graphStr);
+        assertThrows(RDFDataException.class, () -> Iter.toList(GList.listMember(graph, x, Node.ANY)));
+        assertThrows(RDFDataException.class, () -> Iter.toList(GList.listMember(graph, x, elt2)));
+    }
+
+    @Test public void glist_listLength_cyclic_01() {
+        String graphStr = """
+                :x rdf:first 'A' ; rdf:rest :x .
+                """;
+        Graph graph = graph(graphStr);
+        assertThrows(RDFDataException.class, () -> GList.listLength(graph, x));
+    }
+
+    @Test public void glist_GNode_basicPattern_01() {
+        Node tail = NodeFactory.createBlankNode();
+        BasicPattern pattern = new BasicPattern();
+        pattern.add(Triple.create(x, RDF.Nodes.first, elt1));
+        pattern.add(Triple.create(x, RDF.Nodes.rest, tail));
+        pattern.add(Triple.create(tail, RDF.Nodes.first, elt2));
+        pattern.add(Triple.create(tail, RDF.Nodes.rest, RDF.Nodes.nil));
+        GNode list = new GNode(pattern, x);
+
+        assertTrue(GList.isListNode(list));
+        assertEquals(List.of(elt1, elt2), GList.members(list));
+        assertEquals(2, GList.listLength(list));
+        assertEquals(1, GList.indexOf(list, elt2));
+        assertEquals(List.of(x), GList.listFromMember(new GNode(pattern, elt2)));
+        assertEquals(Set.of(x), GList.findAllLists(list));
+        assertEquals(4, GList.allTriples(list).size());
+    }
+
+    @Test public void glist_listToTriples_01() {
+        BasicPattern pattern = new BasicPattern();
+        Node list = GList.listToTriples(List.of(elt1, elt2), pattern);
+
+        assertTrue(list.isBlank());
+        assertEquals(5, pattern.size());
+        assertEquals(2, pattern.getList().stream().filter(t -> RDF.Nodes.first.equals(t.getPredicate())).count());
+        assertEquals(3, pattern.getList().stream().filter(t -> RDF.Nodes.rest.equals(t.getPredicate())).count());
+        Node firstCell = pattern.getList().stream()
+                .filter(t -> list.equals(t.getSubject()) && RDF.Nodes.rest.equals(t.getPredicate()))
+                .findFirst().orElseThrow().getObject();
+        assertTrue(pattern.getList().stream().noneMatch(
+                t -> list.equals(t.getSubject()) && RDF.Nodes.first.equals(t.getPredicate())));
+        assertEquals(List.of(elt1, elt2), GList.members(new GNode(pattern, firstCell)));
+
+        Iterator<Triple> members = GList.listMember(new GNode(pattern, Node.ANY), list, Node.ANY);
+        List<Node> propertyFunctionMembers = new ArrayList<>();
+        while ( members.hasNext() )
+            propertyFunctionMembers.add(members.next().getObject());
+        assertEquals(List.of(elt1, elt2), propertyFunctionMembers);
+        assertThrows(RDFDataException.class, () -> GList.members(new GNode(pattern, list)));
     }
 
     @Test public void glist_isWellformedEx_message_no_rest() {
