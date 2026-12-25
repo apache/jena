@@ -44,6 +44,7 @@ import org.apache.jena.sparql.engine.binding.BindingBuilder;
 import org.apache.jena.sparql.engine.binding.BindingFactory;
 import org.apache.jena.sparql.engine.main.QC;
 import org.apache.jena.sparql.expr.NodeValue;
+import org.apache.jena.sparql.path.PathLib;
 import org.apache.jena.sparql.util.VarUtils;
 
 public class QueryIterLateral extends QueryIterRepeatApply {
@@ -260,6 +261,10 @@ public class QueryIterLateral extends QueryIterRepeatApply {
 
             if ( assigns.isEmpty() )
                 return super.transform(opPath);
+
+            if ( PathLib.isZeroLengthInGraph(s, path.getPath(), o) )
+                // The variables must stay in the path. See Substitute.
+                return OpSequence.create(OpTable.create(new Table1(builder.build())), opPath);
 
             Node s2 = applyReplacement(s, replacement);
             Node o2 = applyReplacement(o, replacement);
