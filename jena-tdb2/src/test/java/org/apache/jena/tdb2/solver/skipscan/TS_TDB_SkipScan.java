@@ -38,7 +38,6 @@ import org.junit.platform.suite.api.Suite;
     , Test07_ResidualConditionsUnreachable.class
     , Test08_PatternQueryCacheKey.class
     , Test09_NonRecordIndexGuard.class
-    , Test10_RemapValueConditions.class
     , Test11_KeyPrefixLengthValidation.class
     , Test12_PrefixIteratorRange.class
     , Test13_OpExtSkipScanContract.class

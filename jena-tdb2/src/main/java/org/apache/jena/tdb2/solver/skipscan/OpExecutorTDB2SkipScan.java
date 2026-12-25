@@ -23,11 +23,9 @@ package org.apache.jena.tdb2.solver.skipscan;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.LongAdder;
@@ -42,25 +40,20 @@ import org.apache.jena.dboe.index.RangeIndex;
 import org.apache.jena.dboe.trans.bplustree.BPlusTree;
 import org.apache.jena.graph.Node;
 import org.apache.jena.query.QueryCancelledException;
-import org.apache.jena.sparql.ARQConstants;
 import org.apache.jena.sparql.algebra.Op;
 import org.apache.jena.sparql.core.Var;
-import org.apache.jena.sparql.core.VarAlloc;
 import org.apache.jena.sparql.engine.ExecutionContext;
 import org.apache.jena.sparql.engine.QueryIterator;
 import org.apache.jena.sparql.engine.binding.Binding;
+import org.apache.jena.sparql.engine.binding.BindingBuilder;
+import org.apache.jena.sparql.engine.binding.BindingProject;
 import org.apache.jena.sparql.engine.iterator.QueryIter;
 import org.apache.jena.sparql.engine.iterator.QueryIterCommonParent;
 import org.apache.jena.sparql.engine.iterator.QueryIterDistinct;
-import org.apache.jena.sparql.engine.iterator.QueryIterFilterExpr;
 import org.apache.jena.sparql.engine.iterator.QueryIterNullIterator;
 import org.apache.jena.sparql.engine.iterator.QueryIterPlainWrapper;
-import org.apache.jena.sparql.engine.iterator.QueryIterProject;
 import org.apache.jena.sparql.engine.main.OpExecutor;
-import org.apache.jena.sparql.expr.E_LogicalAnd;
-import org.apache.jena.sparql.expr.E_SameTerm;
-import org.apache.jena.sparql.expr.Expr;
-import org.apache.jena.sparql.expr.ExprVar;
+import org.apache.jena.sparql.engine.main.solver.SolverLib;
 import org.apache.jena.sparql.util.Context;
 import org.apache.jena.sparql.util.Symbol;
 import org.apache.jena.tdb2.solver.BindingNodeId;
@@ -115,14 +108,14 @@ public class OpExecutorTDB2SkipScan {
     private static QueryIterator exec(PatternQuery patternQuery, Binding binding, ExecutionContext execCxt, OpExecutor opExecutor,
             Map<PatternQuery, SkipScanCandidate> indexCache, LongAdder skipScanOkCounter, LongAdder skipScanFailoverCounter) {
 
-        QueryIterator innerIter = null;
+        QueryIterator result = null;
         PatternQuery subst = PatternQuery.substitute(patternQuery, binding);
+
         Node[] tuple = subst.tuple();
         NodeTupleTable table = resolveTable(tuple.length, execCxt);
 
         if (table != null) {
-            TuplePatternSpec lookup = TuplePatternSpec.create(tuple, patternQuery.project());
-
+            TuplePatternSpec lookup = TuplePatternSpec.create(tuple, subst.project());
             PatternQuery cacheKey = PatternQuery.toCacheKey(subst);
             SkipScanCandidate bestCandidate = indexCache.computeIfAbsent(cacheKey, cq -> {
                 SkipScanCandidate best = findBestCandidate(table, lookup);
@@ -134,11 +127,12 @@ public class OpExecutorTDB2SkipScan {
                     logger.debug("Best matching index: " + (bestCandidate == null ? null : bestCandidate.index()));
                 }
 
-                innerIter = execCandidate(table, subst.distinct(), lookup, bestCandidate, execCxt);
+                result = execCandidate(table, subst.distinct(), lookup, bestCandidate, execCxt);
+                result = new QueryIterCommonParent(result, binding, execCxt);
             }
         }
 
-        if (innerIter != null) {
+        if (result != null) {
             if (skipScanOkCounter != null) {
                 skipScanOkCounter.increment();
             }
@@ -153,18 +147,17 @@ public class OpExecutorTDB2SkipScan {
             // attempting to rewrite distinct as skip-scan.
             PatternQuery tmp = new PatternQuery(/*distinct=*/false, patternQuery.project(), patternQuery.tuple());
             Op op = tmp.effectiveOp();
-            innerIter = opExecutor.executeOp(op, QueryIterPlainWrapper.create(Iter.singletonIter(binding)));
+            result = opExecutor.executeOp(op, QueryIterPlainWrapper.create(Iter.singletonIter(binding)));
 
             if (patternQuery.distinct()) {
-                innerIter = new QueryIterDistinct(innerIter, null, execCxt);
+                result = new QueryIterDistinct(result, null, execCxt);
             }
         }
-
-        QueryIter result = new QueryIterCommonParent(innerIter, binding, execCxt);
         return result;
     }
 
-    /** Computes which index-space columns are needed  Returns null iff tm does not supply all columns referenced by pattern spec.  */
+    /** Computes which index-space columns are needed.
+     *  Returns null iff the tuple map does not supply all columns referenced by pattern spec.  */
     public static IndexMatch computeIndexMatch(TupleMap tm, TuplePatternSpec patternSpec) {
         Node[] quad = patternSpec.tuple();
         boolean canDoDirectDistinct = true;
@@ -333,9 +326,10 @@ public class OpExecutorTDB2SkipScan {
 
         if (logger.isDebugEnabled()) {
             logger.debug("IndexMap Match Data: " + im);
-            logger.debug("IndexMap Projection: " + Arrays.toString(im.proj()));
-            logger.debug("IndexMap Conditions: " + Arrays.toString(im.residualConditions()));
+            logger.debug("IndexMap Projection: " + Arrays.toString(im.projection()));
+            logger.debug("IndexMap Conditions: " + Arrays.toString(im.residualValueConditions()));
             logger.debug("IndexMap Links: " + Arrays.toString(im.equalityLinks()));
+            logger.debug("IndexMap TripleTerms: " + Arrays.toString(im.tripleTermConditions()));
             logger.debug("IndexMap Query Tuple: " + Arrays.asList(im.tuple()));
         }
 
@@ -354,70 +348,58 @@ public class OpExecutorTDB2SkipScan {
         RangeIndex rangeIndex = tupleIndexRecord.getRangeIndex();
         BPlusTree bpt = (BPlusTree)rangeIndex;
 
-        int n = map.tuple().length;
         Tuple<NodeId> pattern = TupleFactory.create(map.tuple());
 
         RecordFactory rf = rangeIndex.getRecordFactory();
         Record minRecord = record(rf, pattern, false);
         Record maxRecord = record(rf, pattern, true);
 
-        ValueFilter<NodeId>[] residualConditions = map.residualConditions();
-        EqualityLink[] equalityLinks = map.equalityLinks();
-
-        Iterator<BindingNodeId> bindingIdIt;
-
-        VarMap[] finalProj;
-        Expr filterExpr = null;
-        if (equalityLinks == null) {
-            finalProj = map.proj();
-        } else {
-            // For linked slots, such as {?s :p ?s} introduce dummy non-distinguished vars.
-            // {?s :p ?s} becomes {?s :p ?.X} FILTER(?s = ?.X)
-
-            // The variables of the equalityLinks may not have been projected yet.
-            // So we must compute a proper projection.
-
-            VarMap[] finalProjTmp = new VarMap[map.proj().length + 2 * equalityLinks.length];
-            System.arraycopy(map.proj(), 0, finalProjTmp, 0, map.proj().length);
-            VarAlloc va = new VarAlloc(ARQConstants.allocVarAnonMarker + "X");
-            int i = map.proj().length;
-            Set<Var> seenVars = null;
-            for (EqualityLink entry : equalityLinks) {
-                int primaryIdx = entry.equalToIdx();
-                Var primaryVar = (Var)map.nodeTuple()[primaryIdx];
-                if (!projectVars.contains(primaryVar) && (seenVars == null || !seenVars.contains(primaryVar))) {
-                    if (seenVars == null) {
-                        seenVars = new HashSet<>();
-                    }
-                    seenVars.add(primaryVar);
-                    finalProjTmp[i++] = new VarMap(primaryIdx, primaryVar);
-                }
-
-                int secondaryIdx = entry.idx();
-                Var extraVar = va.allocVar();
-                finalProjTmp[i++] = new VarMap(secondaryIdx, extraVar);
-
-                Expr contrib = new E_SameTerm(new ExprVar(primaryVar), new ExprVar(extraVar));
-                filterExpr = logicalAnd(filterExpr, contrib);
-            }
-            finalProj = Arrays.copyOf(finalProjTmp, i);
-        }
+        int n = map.numNeededSlots();
+        // final int n = neededSlots.length;
 
         Record maxRecordExclusive = Record.incrementKeyOrNull(maxRecord);
         Iterator<Record> recordIt = bpt.distinctByKeyPrefix(n * NodeId.SIZE, minRecord, maxRecordExclusive);
 
-        // Filter by recheck conditions first.
-        if (residualConditions != null) {
-            recordIt = Iter.filter(recordIt, record -> {
-                // Ensure cancelability especially if no residual filter condition is ever satisfied.
-                checkCancelSignal(execCxt);
+        // Record -> NodeId[]
+        Iterator<NodeId[]> nodeIdIt = Iter.map(recordIt, record -> {
+            NodeId[] nodeIdTuple = new NodeId[n];
+            byte[] recordKey = record.getKey();
+            for (int i = 0; i < n; ++i) {
+                NodeId nodeId = extractNodeId(recordKey, i);
+                nodeIdTuple[i] = nodeId;
+            }
+            return nodeIdTuple;
+        });
 
-                byte[] recordKey = record.getKey();
+        // Filter by equality links.
+        EqualityLink[] equalityLinks = map.equalityLinks();
+        if (equalityLinks != null) {
+            nodeIdIt = Iter.filter(nodeIdIt, tuple -> {
+                // Ensure cancelability especially if no filter condition is ever satisfied.
+                checkCancelSignal(execCxt);
+                for (int i = 0; i < equalityLinks.length; ++i) {
+                    EqualityLink link = equalityLinks[i];
+                    NodeId a = tuple[link.idx()];
+                    NodeId b = tuple[link.equalToIdx()];
+                    if (!a.equals(b)) {
+                        return false;
+                    }
+                }
+                return true;
+            });
+        }
+
+        // Filter by recheck conditions.
+        ConcreteValueCondition[] residualConditions = map.residualValueConditions();
+        if (residualConditions != null) {
+            nodeIdIt = Iter.filter(nodeIdIt, tuple -> {
+                // Ensure cancelability especially if no filter condition is ever satisfied.
+                checkCancelSignal(execCxt);
                 for (int i = 0; i < residualConditions.length; ++i) {
-                    ValueFilter<NodeId> condition = residualConditions[i];
-                    int idxx = condition.idx();
+                    ConcreteValueCondition condition = residualConditions[i];
+                    int cidx = condition.idx();
                     NodeId expected = condition.value();
-                    NodeId actual = extractNodeId(recordKey, idxx);
+                    NodeId actual = tuple[cidx];
                     if (!expected.equals(actual)) {
                         return false;
                     }
@@ -427,27 +409,49 @@ public class OpExecutorTDB2SkipScan {
         }
 
         // Build the initial BindingNodeId instances.
-        bindingIdIt = Iter.map(recordIt, record -> {
-            byte[] recordKey = record.getKey();
-            BindingNodeId b = new BindingNodeId();
-            for (VarMap varMap : finalProj) {
-                NodeId nodeId = extractNodeId(recordKey, varMap.idx());
-                b.put(varMap.var(), nodeId);
-            }
-            return b;
-        });
+        TripleTermCondition[] tripleTermConditions = map.tripleTermConditions();
+        VarMap[] proj = map.projection(); // Never null
 
-        Iterator<Binding> bindingIt = Iter.map(bindingIdIt, bid -> new BindingTDB(bid, nodeTable));
-        QueryIterator qIter = QueryIterPlainWrapper.create(bindingIt, execCxt);
+        Iterator<Binding> bindingIt;
+        if (tripleTermConditions == null) {
+            bindingIt = Iter.map(nodeIdIt, tuple -> {
+                BindingNodeId b = new BindingNodeId();
+                putVarBindings(proj, tuple, b);
+                return new BindingTDB(b, nodeTable);
+            });
+        } else {
+            // tripleTermConditions requires both the tuple and the binding level.
+            bindingIt = Iter.mapRemove(nodeIdIt, tuple -> {
+                BindingNodeId b = new BindingNodeId();
+                putVarBindings(proj, tuple, b);
+                Binding p = new BindingTDB(b, nodeTable);
 
-        // Apply filters if needed.
-        // Presence of filters also implies presence of generated variables that need projecting away.
-        if (filterExpr != null) {
-            qIter = new QueryIterFilterExpr(qIter, filterExpr, execCxt);
-            qIter = QueryIterProject.create(qIter, projectVars, execCxt);
+                BindingBuilder bb = Binding.builder(p);
+                for (TripleTermCondition ttc : tripleTermConditions) {
+                    NodeId nodeId = tuple[ttc.idx()];
+                    Node nData = nodeTable.getNodeForNodeId(nodeId);
+                    Node nPattern = ttc.tripleTerm();
+                    if (!SolverLib.match(bb, nData, nPattern)) {
+                        return null;
+                    }
+                }
+                Binding r = bb.build();
+                // Solving triple terms may introduce additional variable bindings.
+                // Make sure to restrict the final solution binding to the requested variables.
+                r = new BindingProject(projectVars, r);
+                return r;
+            });
         }
 
-        return qIter;
+        QueryIterator result = QueryIterPlainWrapper.create(bindingIt, execCxt);
+        return result;
+    }
+
+    private static void putVarBindings(VarMap[] proj, NodeId[] tuple, BindingNodeId b) {
+        for (VarMap varMap : proj) {
+            NodeId nodeId = tuple[varMap.idx()];
+            b.put(varMap.var(), nodeId);
+        }
     }
 
     private static void checkCancelSignal(ExecutionContext execCxt) {
@@ -461,64 +465,103 @@ public class OpExecutorTDB2SkipScan {
      * Returns null if any constraint is unsatisfiable due to the lack of a corresponding node id.
      */
     public static IndexMap tryComputeIndexMap(TuplePatternSpec lookup, IndexMatch match, TupleMap tm, NodeTable nodeTable) {
-        Node[] quad = lookup.tuple();
-        int neededSlots = match.numNeededSlots();
+        Node[] rawNodeTuple = lookup.tuple();
+        int numNeededSlots = match.numNeededSlots();
 
         // Reorder the query tuple by the order of columns in the index.
-        Node[] nodeTuple = new Node[neededSlots];
-        for (int i = 0; i < neededSlots; ++i) {
+        Node[]   slimNodeTuple    = new Node[numNeededSlots];
+        NodeId[] tuple            = new NodeId[numNeededSlots];
+        NodeId[] prefixMatchTuple = new NodeId[numNeededSlots];
+
+        ConcreteValueCondition[] constConditions = null;
+        int           numConstConditions = 0;
+
+        TripleTermCondition[] tripleTermConditions = null;
+        int           numTripleTermConditions = 0;
+
+        VarMap[]  projs = new VarMap[numNeededSlots];
+        int       numProjs = 0;
+
+        int prefixLength = 0;
+
+        // Gather all consecutive concrete nodes into a prefix
+        boolean prefixGatheringOpen = true;
+        for (int i = 0; i < numNeededSlots; ++i) {
             int tupleSlot = tm.mapIdx(i);
-            Node node = quad[tupleSlot];
-            nodeTuple[i] = node;
-        }
 
-        // Build the tuple of NodeIds
-        NodeId[] tuple = new NodeId[neededSlots];
+            Node node = rawNodeTuple[tupleSlot];
+            slimNodeTuple[i] = node;
 
-        int x;
-        for (x = 0; x < neededSlots; ++x) {
-            int tupleSlot = tm.mapIdx(x);
-            Node node = quad[tupleSlot];
-            if (!node.isConcrete()) {
-                break;
+            if (node.isConcrete()) {
+                NodeId nodeId = nodeTable.getNodeIdForNode(node);
+                if (NodeId.isDoesNotExist(nodeId)) {
+                    // Empty result set
+                    return null;
+                }
+                tuple[i] = nodeId;
+
+                if (prefixGatheringOpen) {
+                    prefixMatchTuple[i] = nodeId;
+                    ++prefixLength;
+                } else {
+                    if (constConditions == null) {
+                        constConditions = new ConcreteValueCondition[numNeededSlots];
+                    }
+                    constConditions[numConstConditions++] = new ConcreteValueCondition(i, nodeId);
+                }
+            } else {
+                prefixGatheringOpen = false;
+
+                if (node.isVariable()) {
+                    if (lookup.projection().contains(node)) {
+                        projs[numProjs++] = new VarMap(i, Var.alloc(node));
+                    }
+                } else if (node.isTripleTerm()) {
+                    if (tripleTermConditions == null) {
+                        tripleTermConditions = new TripleTermCondition[numNeededSlots];
+                    }
+                    tripleTermConditions[numTripleTermConditions++] = new TripleTermCondition(i, node);
+                }
             }
-            NodeId nodeId = nodeTable.getNodeIdForNode(node);
-
-            if (NodeId.isDoesNotExist(nodeId)) {
-                // Empty result set
-                return null;
-            }
-
-            tuple[x] = nodeId;
         }
 
-        for (int y = x; y < neededSlots; ++y) {
-            tuple[y] = NodeId.NodeIdAny;
+        // Fill up the prefixMatchTuple with NodeIdAny
+        for (int y = prefixLength; y < numNeededSlots; ++y) {
+            prefixMatchTuple[y] = NodeId.NodeIdAny;
         }
 
-        ValueFilter<NodeId>[] mappedConditions = null;
         EqualityLink[] mappedLinks = null;
-
-        if (match.numResidualConditions() > 0) {
-            mappedConditions = remapValueConditions(match.residualColumns(), nodeTuple, nodeTable);
-
-            // If mappedConditions is null then some nodes could not be mapped
-            if (mappedConditions == null) {
-                // skip
-                return null;
-            }
-        }
-
         if (lookup.equalityLinks() != null) {
             mappedLinks = remapEqualityLinks(lookup.equalityLinks(), tm);
         }
 
-        VarMap[] newProj = remapProjection(lookup, tm);
-        return new IndexMap(nodeTuple, tuple, newProj, mappedConditions, mappedLinks);
+        return new IndexMap(
+                numNeededSlots,
+                slimNodeTuple,
+                tuple,
+                prefixMatchTuple,
+                trim(projs, numProjs),
+                trimEmptyToNull(constConditions, numConstConditions),
+                mappedLinks,
+                trimEmptyToNull(tripleTermConditions, numTripleTermConditions)
+            );
     }
 
-    private static Expr logicalAnd(Expr base, Expr contrib) {
-        return base == null ? contrib : new E_LogicalAnd(base, contrib);
+    /**
+     * If the array's length is 0, return null.
+     * Else, if the array's length matches the requested length, return the array.
+     * Otherwise, return a copy of the array trimmed to the requested length.
+     */
+    private static <T> T[] trim(T[] arr, int newLength) {
+        return (arr == null)
+                ? null
+                : (arr.length == newLength ? arr : Arrays.copyOf(arr, newLength));
+    }
+
+    private static <T> T[] trimEmptyToNull(T[] arr, int newLength) {
+        return (arr == null || arr.length == 0)
+                ? null
+                : (arr.length == newLength ? arr : Arrays.copyOf(arr, newLength));
     }
 
     private static NodeId extractNodeId(byte[] bytes, int index) {
@@ -526,25 +569,10 @@ public class OpExecutorTDB2SkipScan {
         return nodeId;
     }
 
-    /** Create varMaps from the spec's projection and remap indices w.r.t. the tupleMap. */
-    public static VarMap[] remapProjection(TuplePatternSpec lookup, TupleMap tupleMap) {
-        int[] proj = lookup.projs();
-        int n = proj.length;
-        VarMap[] result = new VarMap[n];
-        for (int i = 0; i < n; ++i) {
-            int tupleIdx = proj[i];
-            Node node = lookup.tuple()[tupleIdx];
-            Var var = Var.alloc(node);
-            int idx = tupleMap.unmapIdx(tupleIdx);
-            result[i] = new VarMap(idx, var);
-        }
-        return result;
-    }
-
     /**
      * Remap indices of equality links w.r.t. the tupleMap.
      */
-    public static EqualityLink[] remapEqualityLinks(EqualityLink[] links, TupleMap tupleMap) {
+    private static EqualityLink[] remapEqualityLinks(EqualityLink[] links, TupleMap tupleMap) {
         int n = links.length;
         EqualityLink[] result = new EqualityLink[n];
         for (int i = 0; i < n; ++i) {
@@ -552,25 +580,6 @@ public class OpExecutorTDB2SkipScan {
             int primary = tupleMap.unmapIdx(link.idx());
             int secondary = tupleMap.unmapIdx(link.equalToIdx());
             result[i] = new EqualityLink(primary, secondary);
-        }
-        return result;
-    }
-
-    /**
-     * Bind cached index-space columns to values from the current index-ordered tuple.
-     * Returns null if any condition could not be mapped.
-     */
-    public static ValueFilter<NodeId>[] remapValueConditions(int[] columns, Node[] nodeTuple, NodeTable nodeTable) {
-        int n = columns.length;
-        @SuppressWarnings("unchecked")
-        ValueFilter<NodeId>[] result = new ValueFilter[n];
-        for (int i = 0; i < n; ++i) {
-            int idx = columns[i];
-            NodeId nodeId = nodeTable.getNodeIdForNode(nodeTuple[idx]);
-            if (NodeId.isDoesNotExist(nodeId)) {
-                return null;
-            }
-            result[i] = new ValueFilter<>(idx, nodeId);
         }
         return result;
     }
