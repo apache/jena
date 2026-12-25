@@ -22,7 +22,6 @@
 package org.apache.jena.sparql.engine.main.solver;
 
 import static org.apache.jena.sparql.engine.main.solver.SolverLib.nodeTopLevel;
-import static org.apache.jena.sparql.engine.main.solver.SolverLib.sameTermAs;
 import static org.apache.jena.sparql.engine.main.solver.SolverLib.tripleHasEmbTripleWithVars;
 
 import java.util.Iterator;

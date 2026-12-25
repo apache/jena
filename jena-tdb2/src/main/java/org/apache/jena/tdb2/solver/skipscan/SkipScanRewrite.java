@@ -52,19 +52,8 @@ import org.apache.jena.sparql.expr.aggregate.AggSampleDistinct;
 import org.apache.jena.sparql.expr.aggregate.AggSumDistinct;
 import org.apache.jena.sparql.expr.aggregate.Aggregator;
 import org.apache.jena.sparql.expr.aggregate.AggregatorFactory;
-import org.apache.jena.sparql.util.Context;
-import org.apache.jena.tdb2.sys.SystemTDB;
 
 public class SkipScanRewrite {
-
-    /** Returns true iff in the given context
-     *  {@link SystemTDB#symSkipScan} is undefined or true
-     *  and {@link SystemTDB#symTupleFilter} is undefined. */
-    public static boolean canUseSkipScan(Context cxt) {
-        boolean isSkipScanEnabled = cxt.isTrueOrUndef(SystemTDB.symSkipScan);
-        boolean hasNoTupleFilter = cxt.isUndef(SystemTDB.symTupleFilter);
-        return isSkipScanEnabled && hasNoTupleFilter;
-    }
 
     /**
      * Returns true iff the argument matches the structure below.
@@ -113,7 +102,11 @@ public class SkipScanRewrite {
      */
     public static Op tryRewriteAsSkipScan(OpDistinct op) {
         if (isSkipScanCandidate(op)) {
-            // Filter placement may push OpFilter over OpExtend.
+
+            // After quad conversion, a filter on the graph variable can move below
+            // the inner of two dependent BINDs. Combining the now adjacent extends
+            // then lets us push DISTINCT past both.
+            // See TestSkipScanExecutionContext.filterBetweenDependentBindsAfterQuadConversion().
             // isSkipScanCandidate() gates on single triples/quads - so no BGP break up (includeBGPs) needed at this stage.
             Op op1 = Transformer.transform(new TransformFilterPlacement(/*includeBGPs=*/false), op);
 

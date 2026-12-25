@@ -200,7 +200,7 @@ public record PatternQuery(boolean distinct, List<Var> project, Node[] tuple) {
      * Substituting the graph component of a four-tuple with the default graph will not return a three-tuple.
      */
     public static PatternQuery substitute(PatternQuery patternQuery, Binding binding) {
-        Node[] newTuple = transform(n -> Var.lookup(binding, n), patternQuery.tuple);
+        Node[] newTuple = transform(n -> Substitute.substitute(n, binding), patternQuery.tuple);
 
         Builder<Var> builder = ImmutableUniqueList.newUniqueListBuilder();
         for (Var v : patternQuery.project) {

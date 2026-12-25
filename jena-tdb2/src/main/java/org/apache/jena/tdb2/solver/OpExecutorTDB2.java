@@ -38,6 +38,7 @@ import org.apache.jena.sparql.engine.ExecutionContext;
 import org.apache.jena.sparql.engine.QueryIterator;
 import org.apache.jena.sparql.engine.iterator.QueryIterFailed;
 import org.apache.jena.sparql.engine.iterator.QueryIterPeek;
+import org.apache.jena.sparql.engine.iterator.QueryIterRoot;
 import org.apache.jena.sparql.engine.main.OpExecutor;
 import org.apache.jena.sparql.engine.main.OpExecutorFactory;
 import org.apache.jena.sparql.engine.main.QC;
@@ -47,11 +48,13 @@ import org.apache.jena.sparql.engine.optimizer.reorder.ReorderProc;
 import org.apache.jena.sparql.engine.optimizer.reorder.ReorderTransformation;
 import org.apache.jena.sparql.expr.ExprList;
 import org.apache.jena.sparql.mgt.Explain;
+import org.apache.jena.sparql.util.Context;
 import org.apache.jena.tdb2.solver.skipscan.OpExtSkipScan;
 import org.apache.jena.tdb2.solver.skipscan.SkipScanRewrite;
 import org.apache.jena.tdb2.store.DatasetGraphTDB;
 import org.apache.jena.tdb2.store.GraphTDB;
 import org.apache.jena.tdb2.store.NodeId;
+import org.apache.jena.tdb2.sys.SystemTDB;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -96,14 +99,23 @@ public class OpExecutorTDB2 extends OpExecutor
     // And if their duplicates, likely to be cached.
     // Need to work with SolverLib which wraps the NodeId bindings with a converter.
 
-    protected boolean canUseSkipScan() {
-        return SkipScanRewrite.canUseSkipScan(execCxt.getContext());
+    /** Returns true iff in the given context
+     *  {@link SystemTDB#symSkipScan} is undefined or true
+     *  and {@link SystemTDB#symTupleFilter} is undefined. */
+    private static boolean canUseSkipScan(Context cxt) {
+        boolean isSkipScanEnabled = cxt.isTrueOrUndef(SystemTDB.symSkipScan);
+        boolean hasNoTupleFilter = QC2.getFilter(cxt) == null;
+        return isSkipScanEnabled && hasNoTupleFilter;
     }
 
     @Override
     protected QueryIterator execute(OpDistinct opDistinct, QueryIterator input) {
+        // Root projection must discard unprojected initial bindings. Skip scan
+        // merges the input back into each result for correlated subqueries.
+        if ( input instanceof QueryIterRoot && !input.isJoinIdentity() )
+            return super.execute(opDistinct, input);
         if ( isForTDB ) {
-            boolean canUseSkipScan = canUseSkipScan();
+            boolean canUseSkipScan = canUseSkipScan(execCxt.getContext());
             if ( canUseSkipScan ) {
                 Op rewritten = SkipScanRewrite.tryRewriteAsSkipScan(opDistinct);
                 if (rewritten != null && !opDistinct.equals(rewritten)) {
@@ -118,8 +130,8 @@ public class OpExecutorTDB2 extends OpExecutor
     @Override
     protected QueryIterator execute(OpGroup opGroup, QueryIterator input) {
         if ( isForTDB ) {
-            boolean canUseSkipScan = canUseSkipScan();
-           if ( canUseSkipScan ) {
+            boolean canUseSkipScan = canUseSkipScan(execCxt.getContext());
+            if ( canUseSkipScan ) {
                 Op rewritten = SkipScanRewrite.tryRewriteAsSkipScan(opGroup);
                 if (rewritten != null) {
                     return exec(rewritten, input);

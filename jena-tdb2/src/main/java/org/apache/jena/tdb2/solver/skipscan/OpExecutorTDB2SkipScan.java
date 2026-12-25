@@ -58,6 +58,7 @@ import org.apache.jena.sparql.util.Context;
 import org.apache.jena.sparql.util.Symbol;
 import org.apache.jena.tdb2.solver.BindingNodeId;
 import org.apache.jena.tdb2.solver.BindingTDB;
+import org.apache.jena.tdb2.solver.SolverLibTDB;
 import org.apache.jena.tdb2.store.DatasetGraphTDB;
 import org.apache.jena.tdb2.store.GraphTDB;
 import org.apache.jena.tdb2.store.NodeId;
@@ -109,13 +110,17 @@ public class OpExecutorTDB2SkipScan {
             Map<PatternQuery, SkipScanCandidate> indexCache, LongAdder skipScanOkCounter, LongAdder skipScanFailoverCounter) {
 
         QueryIterator result = null;
-        PatternQuery subst = PatternQuery.substitute(patternQuery, binding);
-
-        Node[] tuple = subst.tuple();
-        NodeTupleTable table = resolveTable(tuple.length, execCxt);
+        NodeTupleTable table = resolveTable(patternQuery.tuple().length, execCxt);
 
         if (table != null) {
-            TuplePatternSpec lookup = TuplePatternSpec.create(tuple, subst.project());
+            // Like SolverRX, substitute inline values as read from the node table.
+            // Keep the original binding as the parent of the result.
+            Binding input = binding;
+            if (!binding.isEmpty() && hasTripleTermWithVars(patternQuery.tuple())) {
+                input = SolverLibTDB.asTDBBinding(binding, table.getNodeTable());
+            }
+            PatternQuery subst = PatternQuery.substitute(patternQuery, input);
+            TuplePatternSpec lookup = TuplePatternSpec.create(subst.tuple(), subst.project());
             PatternQuery cacheKey = PatternQuery.toCacheKey(subst);
             SkipScanCandidate bestCandidate = indexCache.computeIfAbsent(cacheKey, cq -> {
                 SkipScanCandidate best = findBestCandidate(table, lookup);
@@ -154,6 +159,15 @@ public class OpExecutorTDB2SkipScan {
             }
         }
         return result;
+    }
+
+    private static boolean hasTripleTermWithVars(Node[] tuple) {
+        for (Node node : tuple) {
+            if (SolverLib.isTripleTermWithVars(node)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Computes which index-space columns are needed.
@@ -207,6 +221,10 @@ public class OpExecutorTDB2SkipScan {
                     canDoDirectDistinct = false;
                 }
             } else {
+                // Different triple term IDs can yield identical projected bindings.
+                if (SolverLib.isTripleTermWithVars(node)) {
+                    canDoDirectDistinct = false;
+                }
                 if (residualColumns == null) {
                     residualColumns = new int[idxLen - j];
                 }
@@ -348,7 +366,7 @@ public class OpExecutorTDB2SkipScan {
         RangeIndex rangeIndex = tupleIndexRecord.getRangeIndex();
         BPlusTree bpt = (BPlusTree)rangeIndex;
 
-        Tuple<NodeId> pattern = TupleFactory.create(map.tuple());
+        Tuple<NodeId> pattern = TupleFactory.create(map.prefixMatchTuple());
 
         RecordFactory rf = rangeIndex.getRecordFactory();
         Record minRecord = record(rf, pattern, false);
@@ -422,6 +440,8 @@ public class OpExecutorTDB2SkipScan {
         } else {
             // tripleTermConditions requires both the tuple and the binding level.
             bindingIt = Iter.mapRemove(nodeIdIt, tuple -> {
+                // A long run of non-matches may be consumed by one hasNext().
+                checkCancelSignal(execCxt);
                 BindingNodeId b = new BindingNodeId();
                 putVarBindings(proj, tuple, b);
                 Binding p = new BindingTDB(b, nodeTable);
@@ -435,11 +455,9 @@ public class OpExecutorTDB2SkipScan {
                         return null;
                     }
                 }
-                Binding r = bb.build();
-                // Solving triple terms may introduce additional variable bindings.
-                // Make sure to restrict the final solution binding to the requested variables.
-                r = new BindingProject(projectVars, r);
-                return r;
+                // Match SolverRX's handling of inline values before projection and DISTINCT.
+                Binding r = SolverLibTDB.asTDBBinding(bb.build(), nodeTable);
+                return new BindingProject(projectVars, r);
             });
         }
 
@@ -492,7 +510,7 @@ public class OpExecutorTDB2SkipScan {
             Node node = rawNodeTuple[tupleSlot];
             slimNodeTuple[i] = node;
 
-            if (node.isConcrete()) {
+            if (node.isConcrete()) { // Also matches concrete triple terms.
                 NodeId nodeId = nodeTable.getNodeIdForNode(node);
                 if (NodeId.isDoesNotExist(nodeId)) {
                     // Empty result set
@@ -513,10 +531,10 @@ public class OpExecutorTDB2SkipScan {
                 prefixGatheringOpen = false;
 
                 if (node.isVariable()) {
-                    if (lookup.projection().contains(node)) {
+                    if ((lookup.intermediateProjectionMask() & (1 << tupleSlot)) != 0) {
                         projs[numProjs++] = new VarMap(i, Var.alloc(node));
                     }
-                } else if (node.isTripleTerm()) {
+                } else if (node.isTripleTerm()) { // Implied: a matching  triple term is *with variables*.
                     if (tripleTermConditions == null) {
                         tripleTermConditions = new TripleTermCondition[numNeededSlots];
                     }

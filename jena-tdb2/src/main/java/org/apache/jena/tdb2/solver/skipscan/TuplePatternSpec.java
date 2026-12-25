@@ -22,115 +22,86 @@
 package org.apache.jena.tdb2.solver.skipscan;
 
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.apache.jena.graph.Node;
 import org.apache.jena.sparql.core.Var;
+import org.apache.jena.sparql.engine.main.solver.SolverLib;
+import org.apache.jena.sparql.util.VarUtils;
 
 /**
- * projs maps slot to the varMap.
+ * A triple or quad pattern for skip-scan planning. In both masks, bit {@code i}
+ * refers to slot {@code i} in tuple order, before mapping to a physical index.
+ *
+ * @param tuple the pattern in SPO or GSPO order
+ * @param projection variables requested in the final result, including any bound within triple terms
+ * @param intermediateProjectionMask first top-level occurrence of each variable to bind
+ *        for the final projection or for matching a variable shared with a triple term
+ * @param equalityLinks links from repeated top-level variables to their first occurrence,
+ *        or {@code null} if none repeat
+ * @param neededSlotsMask all slots required by the scan, including the intermediate
+ *        projection, constants, triple term patterns and both ends of each equality link
  */
 record TuplePatternSpec(
         Node[] tuple,
-        List<Var> projection,  // Duplicate-free list of projected variables.
-        // VarMap[] varMaps,      // Primitive projections; only captures the first occurrence of a variable
-        int[] neededSlots,           // Indices of projected vars - get the var using tuple[projs[i]].
+        List<Var> projection,
+        int intermediateProjectionMask,
         EqualityLink[] equalityLinks,
-        int neededSlotsMask) { // Bit mask of needed slots. Indices of vars that are both non-constrained and non-distinguished are omitted.
+        int neededSlotsMask) {
 
     @Override
     public String toString() {
-        return "IndexQuerySpec [tuple=" + Arrays.toString(tuple) +
-                // ", varMaps=" + Arrays.toString(varMaps) +
-                ", projs=" + Arrays.toString(neededSlots) +
+        return "TuplePatternSpec [tuple=" + Arrays.toString(tuple) +
+                ", projection=" + projection +
+                ", bindingSlots=" + Integer.toBinaryString(intermediateProjectionMask) +
                 ", equalityLinks=" + Arrays.toString(equalityLinks) +
                 ", neededSlots=" + Integer.toBinaryString(neededSlotsMask) + "]";
     }
 
-    public static TuplePatternSpec create(Node[] quad, List<Var> projection) {
-        // Helper arrays are created with maximum possible size here.
-        int n = quad.length;
-
-        // varMap will only holds vars that are present in the tuple.
-        VarMap[] varMaps = new VarMap[n];
-        int numVarMaps = 0;
-
-        EqualityLink[] equalityLinks = null;
-        int numEqualityLinks = 0;
-
-        int[] projs = new int[n];
-        int numProjs = 0;
-
-        // Needed slots: those that are projected or participate in an equality condition with a constant or another column.
-        int[] neededSlots = new int[n];
-        int numNeededSlots = 0;
-
-        for (int i = 0; i < n; ++i) {
-            Node node = quad[i];
-            if (node.isVariable()) {
-                boolean alreadySeen = false;
-                for (int j = 0; j < i; ++j) {
-                    Node prevNode = quad[j];
-                    if (node.equals(prevNode)) {
-                        if (equalityLinks == null) {
-                            equalityLinks = new EqualityLink[n];
-                        }
-                        equalityLinks[numEqualityLinks++] = new EqualityLink(i, j);
-
-                        // Declare i as a needed slot
-                        neededSlots[numNeededSlots++] = i;
-                        alreadySeen = true;
-
-                        // If the var was not projected then we now need to declare it as needed!
-                        if (!projection.contains(node)) {
-                            int i2 = indexOf(neededSlots, j, 0, numNeededSlots);
-                            if (i2 == -1) {
-                                neededSlots[numNeededSlots++] = j;
-                            }
-                        }
-                        break;
-                    }
+    public static TuplePatternSpec create(Node[] tuple, List<Var> projection) {
+        // A variable shared with a triple term constrains the match even when
+        // it does not appear in the final projection.
+        Set<Var> innerVars = null;
+        for (Node node : tuple) {
+            if (SolverLib.isTripleTermWithVars(node)) {
+                if (innerVars == null) {
+                    innerVars = new HashSet<>();
                 }
-
-                if (!alreadySeen) {
-                    Var v = Var.alloc(node);
-                    varMaps[numVarMaps] = new VarMap(i, v);
-
-                    if (projection.contains(v)) {
-                        projs[numProjs++] = i;
-                        neededSlots[numNeededSlots++] = i;
-                    }
-
-                    ++numVarMaps;
-                }
-            } else {
-                // Mark the slot as needed because it needs to be post-filtered by a constant.
-                neededSlots[numNeededSlots++] = i;
+                VarUtils.addVar(innerVars, node);
             }
         }
 
-        int neededSlotMask = 0;
-        for (int i = 0; i < numNeededSlots; ++i) {
-            neededSlotMask |= 1 << neededSlots[i];
-        }
+        int bindingSlots = 0;
+        int neededSlots = 0;
+        EqualityLink[] links = null;
+        int numLinks = 0;
+        for (int i = 0; i < tuple.length; ++i) {
+            Node node = tuple[i];
+            if (!node.isVariable()) {
+                // Both constants and triple term patterns require a lookup.
+                neededSlots |= 1 << i;
+                continue;
+            }
 
-        TuplePatternSpec result = new TuplePatternSpec(
-                quad,
-                projection,
-                // Arrays.copyOf(varMaps, numVarMaps),
-                Arrays.copyOf(projs, numProjs),
-                equalityLinks == null ? null : Arrays.copyOf(equalityLinks, numEqualityLinks),
-                neededSlotMask);
-        return result;
-    }
-
-    /** Find an item in a certain sub-range. */
-    private static int indexOf(int[] arr, int valueToFind, int startIndex, int endIndex) {
-        for (int i = startIndex; i < endIndex; ++i) {
-            if (arr[i] == valueToFind) {
-                return i;
+            // Bind the first occurrence only. Check later occurrences by NodeId.
+            int first = 0;
+            while (first < i && !node.equals(tuple[first])) {
+                ++first;
+            }
+            if (first < i) {
+                if (links == null) {
+                    links = new EqualityLink[tuple.length];
+                }
+                links[numLinks++] = new EqualityLink(i, first);
+                neededSlots |= (1 << first) | (1 << i);
+            } else if (projection.contains(node) || (innerVars != null && innerVars.contains(node))) {
+                bindingSlots |= 1 << i;
             }
         }
-        return -1;
+        return new TuplePatternSpec(tuple, projection, bindingSlots,
+                links == null ? null : Arrays.copyOf(links, numLinks),
+                neededSlots | bindingSlots);
     }
 }
