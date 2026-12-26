@@ -21,10 +21,15 @@
 
 package org.apache.jena.dboe.base.file;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -70,6 +75,171 @@ public class TestBinaryDataFileRandomAccess {
             // Now not OK.
             assertThrows(RuntimeIOException.class, ()->subject.read(1024, block2));
         } finally { subject.close(); }
+    }
+
+    @Test public void length_not_open() {
+        Path path = tempDir.resolve("length-not-open");
+        BinaryDataFileRandomAccess raw = new BinaryDataFileRandomAccess(path.toString());
+        assertThrows(RuntimeIOException.class, raw::length);
+        raw.open();
+        try {
+            raw.write(filled(16, (byte) 0xAB));
+            assertEquals(16L, raw.length());
+        } finally {
+            raw.close();
+        }
+        assertThrows(RuntimeIOException.class, raw::length);
+
+        BinaryDataFile buffered = new BinaryDataFileWriteBuffered(raw);
+        assertThrows(RuntimeIOException.class, buffered::length);
+        buffered.open();
+        try {
+            assertEquals(16L, buffered.length());
+        } finally {
+            buffered.close();
+        }
+        assertThrows(RuntimeIOException.class, buffered::length);
+    }
+
+    @Test public void length_lifecycle() throws IOException {
+        Path path = tempDir.resolve("length-lifecycle");
+        Files.write(path, filled(128, (byte) 0x11));
+
+        BinaryDataFileRandomAccess subject = new BinaryDataFileRandomAccess(path.toString());
+        subject.open();
+        try {
+            assertEquals(128L, subject.length());
+
+            long pos1 = subject.write(filled(64, (byte) 0x22));
+            assertEquals(128L, pos1);
+            assertEquals(192L, subject.length());
+            assertEquals(192L, Files.size(path));
+
+            // Switch to read mode, then back to write mode.
+            byte[] buf = new byte[16];
+            assertEquals(16, subject.read(0, buf));
+            assertEquals(192L, subject.length());
+
+            long pos2 = subject.write(filled(32, (byte) 0x33));
+            assertEquals(192L, pos2);
+            assertEquals(224L, subject.length());
+            assertEquals(224L, Files.size(path));
+
+            subject.sync();
+            assertEquals(224L, subject.length());
+
+            subject.truncate(100);
+            assertEquals(100L, subject.length());
+            assertEquals(100L, Files.size(path));
+
+            // Read then write after truncate.
+            assertEquals(16, subject.read(0, buf));
+            long pos3 = subject.write(filled(20, (byte) 0x44));
+            assertEquals(100L, pos3);
+            assertEquals(120L, subject.length());
+            assertEquals(120L, Files.size(path));
+
+            // Failed truncates must not change tracked length.
+            assertThrows(RuntimeIOException.class, () -> subject.truncate(500));
+            assertEquals(120L, subject.length());
+            assertThrows(RuntimeIOException.class, () -> subject.truncate(-1));
+            assertEquals(120L, subject.length());
+        } finally {
+            subject.close();
+        }
+
+        assertThrows(RuntimeIOException.class, subject::length);
+
+        // Reopen must re-read persisted file length.
+        subject.open();
+        try {
+            assertEquals(120L, subject.length());
+        } finally {
+            subject.close();
+        }
+    }
+
+    @Test public void length_uses_write_position_without_raf_length() throws IOException {
+        Path path = tempDir.resolve("length-cached");
+        Files.write(path, filled(50, (byte) 0x22));
+
+        AtomicInteger rafLengthCalls = new AtomicInteger();
+        BinaryDataFileRandomAccess raw = new BinaryDataFileRandomAccess(path.toString()) {
+            @Override
+            public void open() {
+                super.open();
+                try {
+                    file.close();
+                    file = new RandomAccessFile(path.toFile(), "rw") {
+                        @Override
+                        public long length() throws IOException {
+                            rafLengthCalls.incrementAndGet();
+                            return super.length();
+                        }
+                    };
+                } catch (IOException ex) {
+                    throw new RuntimeIOException(ex);
+                }
+            }
+        };
+
+        BinaryDataFile buffered = new BinaryDataFileWriteBuffered(raw);
+        buffered.open();
+        try {
+            assertEquals(50L, buffered.length());
+            assertEquals(50L, raw.length());
+            assertEquals(0, rafLengthCalls.get());
+
+            // Buffered writes call other.length() on every write.
+            byte[] chunk = filled(16, (byte) 0x55);
+            for ( int i = 0 ; i < 10 ; i++ ) {
+                long pos = buffered.write(chunk);
+                assertEquals(50L + i * 16L, pos);
+            }
+            assertEquals(210L, buffered.length());
+            assertEquals(50L, raw.length());
+            assertEquals(0, rafLengthCalls.get());
+
+            // Reading flushes the buffer and switches to read mode.
+            byte[] readBuf = new byte[16];
+            assertEquals(16, buffered.read(50, readBuf));
+            assertEquals(210L, buffered.length());
+            assertEquals(210L, raw.length());
+            assertEquals(0, rafLengthCalls.get());
+
+            // Writing switches back to write mode.
+            assertEquals(210L, buffered.write(filled(30, (byte) 0x66)));
+            assertEquals(240L, buffered.length());
+            assertEquals(210L, raw.length());
+            assertEquals(0, rafLengthCalls.get());
+
+            // Truncate within buffer, then into underlying file.
+            buffered.truncate(225);
+            assertEquals(225L, buffered.length());
+            assertEquals(210L, raw.length());
+            buffered.truncate(100);
+            assertEquals(100L, buffered.length());
+            assertEquals(100L, raw.length());
+
+            buffered.sync();
+            assertEquals(100L, buffered.length());
+            assertEquals(100L, Files.size(path));
+            assertEquals(0, rafLengthCalls.get());
+        } finally {
+            buffered.close();
+        }
+
+        assertThrows(RuntimeIOException.class, buffered::length);
+        assertThrows(RuntimeIOException.class, raw::length);
+
+        buffered.open();
+        try {
+            assertEquals(100L, buffered.length());
+            assertEquals(100L, raw.length());
+            assertEquals(0, rafLengthCalls.get());
+        } finally {
+            buffered.close();
+        }
     }
 
 
