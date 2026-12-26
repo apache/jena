@@ -514,8 +514,6 @@ public class AlgebraGenerator
 
         // Look for assignments in SELECT expressions.
         if ( !projectVars.isEmpty() && !query.isQueryResultStar() ) {
-            // Don't project for QueryResultStar so initial bindings show
-            // through in SELECT *
             if ( projectVars.size() == 0 && query.isSelectType() )
                 Log.warn(this, "No project variables");
             // Separate assignments and variable projection.
@@ -574,10 +572,13 @@ public class AlgebraGenerator
         }
 
         // ---- PROJECT
-        // No projection => initial variables are exposed.
-        // Needed for CONSTRUCT and initial bindings + SELECT *
-
-        if ( vars.size() > 0 )
+        // Ordinary SELECT * and CONSTRUCT leave initial bindings visible.
+        // ARQ's grouped SELECT * projects only the named group keys, even when
+        // there are none. This also hides internal aggregate variables.
+        boolean groupedStar = query.isSelectType() && query.isQueryResultStar() && query.hasGroupBy();
+        if ( groupedStar )
+            vars.addAll(query.getProjectVars());
+        if ( groupedStar || !vars.isEmpty() )
             op = new OpProject(op, vars);
 
         // ---- DISTINCT
