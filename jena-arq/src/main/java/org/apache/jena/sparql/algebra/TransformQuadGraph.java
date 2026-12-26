@@ -90,6 +90,9 @@ public class TransformQuadGraph extends TransformCopy
             return new OpDatasetNames(opGraph.getNode()) ;
         }
 
+        if ( rewriteName == null )
+            return super.transform(opGraph, op) ;
+
         if ( actualName != rewriteName )
             op = OpAssign.assign(op, Var.alloc(actualName), new ExprVar(rewriteName)) ;
 
@@ -102,25 +105,37 @@ public class TransformQuadGraph extends TransformCopy
     public Op transform(OpPropFunc opPropFunc, Op subOp) {
         if ( opPropFunc.getSubOp() != subOp )
             opPropFunc = new OpPropFunc(opPropFunc.getProperty(), opPropFunc.getSubjectArgs(), opPropFunc.getObjectArgs(), subOp) ;
+        Node gn = getNode() ;
+        if ( gn == null )
+            return opPropFunc ;
         // Put the (graph) back round it so the property function works on the named graph.
-        return new OpGraph(getNode() , opPropFunc) ;
+        return new OpGraph(gn , opPropFunc) ;
     }
 
     @Override
     public Op transform(OpPath opPath) {
-        return new OpGraph(getNode() , opPath) ;
+        Node gn = getNode() ;
+        if ( gn == null )
+            return opPath ;
+        return new OpGraph(gn , opPath) ;
         // Does not get removed by transform above because this is
         // not the OpGraph that gets walked by the transform.
     }
 
     @Override
     public Op transform(OpBGP opBGP) {
-        return new OpQuadPattern(getNode(), opBGP.getPattern()) ;
+        Node gn = getNode() ;
+        if ( gn == null )
+            return opBGP ;
+        return new OpQuadPattern(gn, opBGP.getPattern()) ;
     }
 
     @Override
     public Op transform(OpTriple opTriple) {
-        return new OpQuad(Quad.create(getNode(), opTriple.getTriple()));
+        Node gn = getNode() ;
+        if ( gn == null )
+            return opTriple ;
+        return new OpQuad(Quad.create(gn, opTriple.getTriple()));
     }
 
     @Override
