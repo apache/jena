@@ -43,7 +43,13 @@ import org.apache.jena.sparql.SystemARQ ;
 import org.apache.jena.sparql.algebra.Op ;
 import org.apache.jena.sparql.algebra.OpAsQuery ;
 import org.apache.jena.sparql.algebra.OpVars;
+import org.apache.jena.sparql.algebra.TableFactory;
+import org.apache.jena.sparql.algebra.TransformCopy;
+import org.apache.jena.sparql.algebra.Transformer;
+import org.apache.jena.sparql.algebra.op.OpBGP;
 import org.apache.jena.sparql.algebra.op.OpService ;
+import org.apache.jena.sparql.algebra.op.OpTable;
+import org.apache.jena.sparql.algebra.op.OpTriple;
 import org.apache.jena.sparql.core.Var;
 import org.apache.jena.sparql.engine.QueryIterator ;
 import org.apache.jena.sparql.engine.Rename;
@@ -218,14 +224,11 @@ public class Service {
         // Any variables that reappear should be internal ones that were hidden
         // by renaming in the first place.
         //
-        // Any substitution is also safe because it replaces variables by
-        // values.
-        //
         // It is safer to rename/unrename than skipping SERVICE during rename
         // to avoid substituting hidden variables.
 
         Op opRestored = Rename.reverseVarRename(opRemote, true);
-        query = OpAsQuery.asQuery(opRestored);
+        query = OpAsQuery.asQuery(Transformer.transform(fixLiteralPredicates, opRestored));
         // Transforming: Same object means "no change"
         boolean requiresRemapping = false;
         Map<Var, Var> varMapping = null;
@@ -289,6 +292,30 @@ public class Service {
             throw QueryExceptionHTTP.rewrap(ex);
         }
     }
+
+    // GH-2995: A substituted literal predicate cannot match and is not legal
+    // SPARQL. Replace only the affected pattern so the rest of the SERVICE
+    // query (for example, another UNION branch) can still produce results.
+    private static final TransformCopy fixLiteralPredicates = new TransformCopy() {
+        @Override
+        public Op transform(OpBGP op) {
+            for ( var triple : op.getPattern() ) {
+                if ( triple.getPredicate().isLiteral() )
+                    return emptyPattern(op);
+            }
+            return op;
+        }
+
+        @Override
+        public Op transform(OpTriple op) {
+            return op.getTriple().getPredicate().isLiteral() ? emptyPattern(op) : op;
+        }
+
+        private Op emptyPattern(Op op) {
+            List<Var> vars = OpVars.visibleVars(op).stream().filter(v -> v.isNamedVar()).toList();
+            return OpTable.create(TableFactory.create(vars));
+        }
+    };
 
     private static HttpClient chooseHttpClient(String serviceURL, Context context) {
         // [QExec] Done in HttpLib?
