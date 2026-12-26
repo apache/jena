@@ -22,12 +22,18 @@
 package org.apache.jena.tdb2.store;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import org.apache.jena.atlas.lib.StrUtils;
 import org.apache.jena.dboe.base.file.Location;
 import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.graph.Triple;
 import org.apache.jena.query.*;
@@ -41,6 +47,7 @@ import org.apache.jena.system.Txn;
 import org.apache.jena.tdb2.DatabaseMgr;
 import org.apache.jena.tdb2.TDB2;
 import org.apache.jena.tdb2.TDB2Factory;
+import org.apache.jena.tdb2.sys.TDBInternal;
 import org.apache.jena.update.*;
 
 /**
@@ -222,6 +229,205 @@ public class Test_SPARQL_TDB {
         Txn.executeRead(ds, () -> {
             Model m = ds.getNamedModel("http://example/g2");
             assertEquals(1, m.size(), () -> "Did not find 1 statement in named graph");
+        });
+    }
+
+    // GH-4407: COPY / MOVE / ADD after earlier write in TDB2 must not lose triples.
+
+    @Test
+    public void sparql_update_copy_mem_800() {
+        testCopy(DatabaseMgr.createDatasetGraph(), 800);
+    }
+
+    @Test
+    public void sparql_update_copy_mem_12000() {
+        testCopy(DatabaseMgr.createDatasetGraph(), 12_000);
+    }
+
+    @Test
+    public void sparql_update_copy_disk_800(@TempDir Path dir) {
+        DatasetGraph dsg = DatabaseMgr.connectDatasetGraph(Location.create(dir));
+        try {
+            testCopy(dsg, 800);
+        } finally {
+            TDBInternal.expel(dsg);
+        }
+    }
+
+    @Test
+    public void sparql_update_copy_disk_12000(@TempDir Path dir) {
+        DatasetGraph dsg = DatabaseMgr.connectDatasetGraph(Location.create(dir));
+        try {
+            testCopy(dsg, 12_000);
+        } finally {
+            TDBInternal.expel(dsg);
+        }
+    }
+
+    @Test
+    public void sparql_update_move_mem_800() {
+        testMove(DatabaseMgr.createDatasetGraph(), 800);
+    }
+
+    @Test
+    public void sparql_update_move_mem_12000() {
+        testMove(DatabaseMgr.createDatasetGraph(), 12_000);
+    }
+
+    @Test
+    public void sparql_update_move_disk_800(@TempDir Path dir) {
+        DatasetGraph dsg = DatabaseMgr.connectDatasetGraph(Location.create(dir));
+        try {
+            testMove(dsg, 800);
+        } finally {
+            TDBInternal.expel(dsg);
+        }
+    }
+
+    @Test
+    public void sparql_update_move_disk_12000(@TempDir Path dir) {
+        DatasetGraph dsg = DatabaseMgr.connectDatasetGraph(Location.create(dir));
+        try {
+            testMove(dsg, 12_000);
+        } finally {
+            TDBInternal.expel(dsg);
+        }
+    }
+
+    @Test
+    public void sparql_update_drop_add_mem_800() {
+        testDropThenAdd(DatabaseMgr.createDatasetGraph(), 800);
+    }
+
+    @Test
+    public void sparql_update_drop_add_mem_12000() {
+        testDropThenAdd(DatabaseMgr.createDatasetGraph(), 12_000);
+    }
+
+    @Test
+    public void sparql_update_drop_add_disk_800(@TempDir Path dir) {
+        DatasetGraph dsg = DatabaseMgr.connectDatasetGraph(Location.create(dir));
+        try {
+            testDropThenAdd(dsg, 800);
+        } finally {
+            TDBInternal.expel(dsg);
+        }
+    }
+
+    @Test
+    public void sparql_update_drop_add_disk_12000(@TempDir Path dir) {
+        DatasetGraph dsg = DatabaseMgr.connectDatasetGraph(Location.create(dir));
+        try {
+            testDropThenAdd(dsg, 12_000);
+        } finally {
+            TDBInternal.expel(dsg);
+        }
+    }
+
+    private static Triple makeTriple(int i) {
+        return Triple.create(
+            NodeFactory.createURI("http://example/s/" + i),
+            NodeFactory.createURI("http://example/p"),
+            NodeFactory.createURI("http://example/o/" + i));
+    }
+
+    private static void populateGraph(DatasetGraph dsg, Node graph, int count) {
+        Graph g = dsg.getGraph(graph);
+        for ( int i = 0; i < count; i++ ) {
+            g.add(makeTriple(i));
+        }
+    }
+
+    private static void testCopy(DatasetGraph dsg, int count) {
+        Node gSrc = NodeFactory.createURI("http://example/a");
+        Node gDst = NodeFactory.createURI("http://example/b");
+        Triple oldTriple = Triple.create(
+            NodeFactory.createURI("http://example/old"),
+            NodeFactory.createURI("http://example/p"),
+            NodeFactory.createLiteralString("old"));
+
+        Txn.executeWrite(dsg, () -> {
+            populateGraph(dsg, gSrc, count);
+            dsg.getGraph(gDst).add(oldTriple);
+        });
+
+        Txn.executeWrite(dsg, () -> {
+            UpdateAction.parseExecute("COPY <http://example/a> TO <http://example/b>", dsg);
+        });
+
+        Txn.executeRead(dsg, () -> {
+            Graph src = dsg.getGraph(gSrc);
+            Graph dst = dsg.getGraph(gDst);
+            assertEquals(count, src.size());
+            assertEquals(count, dst.size());
+            assertFalse(dst.contains(oldTriple));
+            for ( int i = 0; i < count; i++ ) {
+                assertTrue(dst.contains(makeTriple(i)), "Missing triple " + i);
+            }
+        });
+    }
+
+    private static void testMove(DatasetGraph dsg, int count) {
+        Node gSrc = NodeFactory.createURI("http://example/a");
+        Node gDst = NodeFactory.createURI("http://example/b");
+        Triple oldTriple = Triple.create(
+            NodeFactory.createURI("http://example/old"),
+            NodeFactory.createURI("http://example/p"),
+            NodeFactory.createLiteralString("old"));
+
+        Txn.executeWrite(dsg, () -> {
+            populateGraph(dsg, gSrc, count);
+            dsg.getGraph(gDst).add(oldTriple);
+        });
+
+        Txn.executeWrite(dsg, () -> {
+            UpdateAction.parseExecute("MOVE <http://example/a> TO <http://example/b>", dsg);
+        });
+
+        Txn.executeRead(dsg, () -> {
+            assertFalse(dsg.containsGraph(gSrc));
+            Graph dst = dsg.getGraph(gDst);
+            assertEquals(count, dst.size());
+            assertFalse(dst.contains(oldTriple));
+            for ( int i = 0; i < count; i++ ) {
+                assertTrue(dst.contains(makeTriple(i)), "Missing triple " + i);
+            }
+        });
+    }
+
+    private static void testDropThenAdd(DatasetGraph dsg, int count) {
+        Node gA = NodeFactory.createURI("http://example/a");
+        Node gB = NodeFactory.createURI("http://example/b");
+        Node gC = NodeFactory.createURI("http://example/c");
+        Triple existingB = Triple.create(
+            NodeFactory.createURI("http://example/existing"),
+            NodeFactory.createURI("http://example/p"),
+            NodeFactory.createLiteralString("keep"));
+        Triple existingC = Triple.create(
+            NodeFactory.createURI("http://example/dropme"),
+            NodeFactory.createURI("http://example/p"),
+            NodeFactory.createLiteralString("drop"));
+
+        Txn.executeWrite(dsg, () -> {
+            populateGraph(dsg, gA, count);
+            dsg.getGraph(gB).add(existingB);
+            dsg.getGraph(gC).add(existingC);
+        });
+
+        Txn.executeWrite(dsg, () -> {
+            UpdateAction.parseExecute(
+                "DROP GRAPH <http://example/c> ; ADD <http://example/a> TO <http://example/b>", dsg);
+        });
+
+        Txn.executeRead(dsg, () -> {
+            assertFalse(dsg.containsGraph(gC));
+            assertEquals(count, dsg.getGraph(gA).size());
+            Graph dst = dsg.getGraph(gB);
+            assertEquals(count + 1, dst.size());
+            assertTrue(dst.contains(existingB));
+            for ( int i = 0; i < count; i++ ) {
+                assertTrue(dst.contains(makeTriple(i)), "Missing triple " + i);
+            }
         });
     }
 
