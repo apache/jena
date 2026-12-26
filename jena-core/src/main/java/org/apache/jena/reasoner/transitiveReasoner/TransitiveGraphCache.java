@@ -391,13 +391,21 @@ public class TransitiveGraphCache implements Finder {
     public void removeRelation(Triple t) {
     	Node start = t.getSubject();
     	Node end = t.getObject();
-    	if (start == end) {
+    	if (start.equals(end)) {
+    		originalTriples.remove(t);
     		return;		// Reflexive case is built in
     	}
-    	GraphNode startN = getLead(start);
-    	GraphNode endN = getLead(end);
+    	GraphNode startN = nodeMap.get(start);
+    	GraphNode endN = nodeMap.get(end);
+    	if (startN == null || endN == null) {
+    		originalTriples.remove(t);
+    		return;
+    	}
+    	startN = startN.leadNode();
+    	endN = endN.leadNode();
     	if (startN != endN && !(startN.directPathTo(endN))) {
     		// indirect link can't be removed by itself
+    		originalTriples.remove(t);
     		return;
     	}
     	// This is a remove of a direct link possibly within an SCC
@@ -417,7 +425,10 @@ public class TransitiveGraphCache implements Finder {
         for ( Triple t : deletesPending )
         {
             GraphNode start = nodeMap.get( t.getSubject() );
-            kernel.add( start );
+            if ( start != null )
+            {
+                kernel.add( start );
+            }
         }
     	
     	// The predecessor set of kernel
@@ -623,6 +634,10 @@ public class TransitiveGraphCache implements Finder {
      */
     public void clear() {
         nodeMap.clear();
+        originalTriples.clear();
+        if (deletesPending != null) {
+            deletesPending.clear();
+        }
     }
 	
     /**
