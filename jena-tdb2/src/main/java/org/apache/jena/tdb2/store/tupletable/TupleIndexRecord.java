@@ -180,7 +180,7 @@ public class TupleIndexRecord extends TupleIndexBase
         // Is it a simple existence test?
         if ( numSlots == pattern.len() ) {
             if ( index.contains(minRec) )
-                return Iter.singletonIterator(pattern);
+                return Iter.singletonIterator(patternNaturalOrder);
             else
                 return Iter.nullIterator();
         }

@@ -52,6 +52,7 @@ import org.apache.jena.tdb2.sys.SystemTDB;
     , TestTransPromoteTDB.class
     , TestQuadFilter.class
     , TestGraphView_Prefixes.class
+    , TestCustomTripleIndexes.class
 } )
 public class TS_Store
 {
