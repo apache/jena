@@ -335,6 +335,10 @@ public final class StatsMatcher {
             // return w ;
         }
 
+        // Any other RDF term (literal, blank node, triple term) can not be a predicate in RDF.
+        if ( pred.isNode() )
+            return NOMATCH;
+
         throw new ARQException("Unidentified predicate: " + pred + " in (" + subj + " " + pred + " " + obj + ")");
 
         // return matchLinear(subj, pred, obj) ;
