@@ -53,6 +53,7 @@ import org.apache.jena.sparql.expr.aggregate.AggSumDistinct;
 import org.apache.jena.sparql.expr.aggregate.Aggregator;
 import org.apache.jena.sparql.expr.aggregate.AggregatorFactory;
 import org.apache.jena.sparql.util.Context;
+import org.apache.jena.tdb2.solver.QC2;
 import org.apache.jena.tdb2.sys.SystemTDB;
 
 public class SkipScanRewrite {
@@ -62,7 +63,7 @@ public class SkipScanRewrite {
      *  and {@link SystemTDB#symTupleFilter} is undefined. */
     public static boolean canUseSkipScan(Context cxt) {
         boolean isSkipScanEnabled = cxt.isTrueOrUndef(SystemTDB.symSkipScan);
-        boolean hasNoTupleFilter = cxt.isUndef(SystemTDB.symTupleFilter);
+        boolean hasNoTupleFilter = QC2.getFilter(cxt) == null;
         return isSkipScanEnabled && hasNoTupleFilter;
     }
 
