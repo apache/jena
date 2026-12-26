@@ -42,6 +42,7 @@ import org.apache.jena.sparql.engine.iterator.Abortable;
 import org.apache.jena.sparql.engine.iterator.QueryIterAbortable;
 import org.apache.jena.sparql.engine.iterator.QueryIterNullIterator;
 import org.apache.jena.tdb2.lib.NodeLib;
+import org.apache.jena.tdb2.solver.skipscan.OpExecutorTDB2SkipScan;
 import org.apache.jena.tdb2.store.DatasetGraphTDB;
 import org.apache.jena.tdb2.store.NodeId;
 import org.apache.jena.tdb2.store.NodeIdFactory;
@@ -90,6 +91,14 @@ public class SolverLibTDB
 
     static Function<Binding, BindingNodeId> convFromBinding(final NodeTable nodeTable) {
         return binding -> SolverLibTDB.convert(binding, nodeTable);
+    }
+
+    /**
+     * View a binding through the node table, including TDB's normalization of inline values.
+     * Used by {@link OpExecutorTDB2SkipScan}.
+     */
+    public static Binding asTDBBinding(Binding binding, NodeTable nodeTable) {
+        return convToBinding(convert(binding, nodeTable), nodeTable);
     }
 
     /** Binding {@literal ->} BindingNodeId, given a NodeTable */

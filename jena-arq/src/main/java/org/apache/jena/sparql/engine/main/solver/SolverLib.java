@@ -29,6 +29,7 @@ import org.apache.jena.graph.Node;
 import org.apache.jena.graph.Triple;
 import org.apache.jena.sparql.core.Quad;
 import org.apache.jena.sparql.core.Var;
+import org.apache.jena.sparql.engine.binding.BindingBuilder;
 import org.apache.jena.sparql.engine.iterator.Abortable;
 import org.apache.jena.sparql.engine.iterator.IterAbortable;
 import org.apache.jena.sparql.expr.nodevalue.NodeFunctions;
@@ -87,7 +88,7 @@ public class SolverLib {
                || isTripleTermWithVars(quad.getObject());
     }
 
-    private static boolean isTripleTermWithVars(Node node) {
+    public static boolean isTripleTermWithVars(Node node) {
         if ( ! node.isTripleTerm() )
             return false;
         if ( node.getTriple().isConcrete() )
@@ -115,5 +116,42 @@ public class SolverLib {
                 return Node.ANY;
         }
         return node;
+    }
+
+    /** RDF term matcher - may recurse and call matchTriple is a triple term is in the pattern. */
+    public static boolean match(BindingBuilder bb, Node nData, Node nPattern) {
+        if ( nPattern == null )
+            return true;
+        if ( nData == Node.ANY )
+            return true;
+
+        // Deep substitute. This happens anyway as we walk structures.
+        //   nPattern = Substitute.substitute(nPattern, input);
+        // Shallow substitute
+        nPattern = Var.lookup(v->bb.get(v), nPattern);
+
+        // nPattern.isConcrete() : either nPattern is an RDF term or is <<>> with no variables.
+        if ( nPattern.isConcrete() ) {
+            // No nested variables. Is data equal to pattern?
+            // Term comparison.
+            return sameTermAs(nData, nPattern);
+        }
+
+        // Easy case - nPattern is a variable.
+        if ( Var.isVar(nPattern) ) {
+            Var var = Var.alloc(nPattern);
+            bb.add(var, nData);
+            return true;
+        }
+
+        // nPattern is <<>> with variables. Is the data a <<>>?
+        if ( !nData.isTripleTerm() )
+            return false;
+
+        // nData is <<>>, nPattern is <<>>
+        // Unpack, match components.
+        Triple tPattern = nPattern.getTriple();
+        Triple tData = nData.getTriple();
+        return SolverRX3.bindTriple(bb, tData, tPattern);
     }
 }
