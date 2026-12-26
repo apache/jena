@@ -27,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
 import org.apache.jena.graph.Triple;
 import org.apache.jena.sparql.sse.SSE;
 
@@ -54,5 +55,18 @@ public class TestGraphView {
         assertFalse(graph.contains(triple));
         graph.getTransactionHandler().execute(()->graph.add(triple) );
         graph.getTransactionHandler().execute(()->assertTrue(graph.contains(triple)) );
+    }
+
+    @Test public void graphDSG_view_remove_default_preserves_named() {
+        DatasetGraph dsg = DatasetGraphFactory.createTxnMem();
+        Quad dftQuad = SSE.parseQuad("(_ <s> <p> 1)");
+        Quad namedQuad = SSE.parseQuad("(<g> <s> <p> 2)");
+        dsg.add(dftQuad);
+        dsg.add(namedQuad);
+
+        dsg.getDefaultGraph().remove(Node.ANY, Node.ANY, Node.ANY);
+
+        assertTrue(dsg.getDefaultGraph().isEmpty());
+        assertTrue(dsg.contains(namedQuad));
     }
 }

@@ -44,6 +44,7 @@ import org.apache.jena.query.text.changes.TestDatasetMonitor;
     , TestTextTxn.class
     , TestTextNonTxnTDB1.class
     , TestTextTxnTDB.class
+    , TestTextIndexClear.class
 
     , TestEntityMapAssembler.class
     , TestTextDatasetAssembler.class
