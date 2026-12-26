@@ -200,6 +200,36 @@ public class TestService {
         }
     }
 
+    // GH-2995: Substitution must not put a literal in predicate position.
+    @Test public void service_literal_predicate() {
+        String queryString = "SELECT * { VALUES ?p { 'literal' } SERVICE <"+SERVICE+"> { ?s ?p ?o } }";
+        try ( QueryExec qExec = QueryExec.dataset(localDataset()).query(queryString).build() ) {
+            assertFalse(qExec.select().hasNext());
+        }
+    }
+
+    @Test public void service_literal_predicate_silent() {
+        DatasetGraph dsg = env.dsg();
+        dsg.executeWrite(()->dsg.add(SSE.parseQuad("(_ <urn:s> <urn:p> <urn:o>)")));
+        String queryString = "SELECT * { VALUES ?p { 'literal' <urn:p> } SERVICE SILENT <"+SERVICE+"> { ?s ?p ?o } }";
+        try ( QueryExec qExec = QueryExec.dataset(localDataset()).query(queryString).build() ) {
+            RowSet rs = qExec.select();
+            assertTrue(rs.hasNext());
+            Binding row = rs.next();
+            assertEquals(NodeFactory.createURI("urn:p"), row.get("p"));
+            assertEquals(NodeFactory.createURI("urn:s"), row.get("s"));
+            assertEquals(NodeFactory.createURI("urn:o"), row.get("o"));
+            assertFalse(rs.hasNext());
+        }
+    }
+
+    @Test public void service_literal_predicate_not_exists() {
+        // After substitution only the inner pattern is empty.
+        Op subOp = SSE.parseOp("(filter (notexists (bgp (?s 'literal' ?o))) (table unit))");
+        OpService op = new OpService(NodeFactory.createURI(SERVICE), subOp, false);
+        assertEquals(1, Iter.count(Service.exec(op, minimalContext())));
+    }
+
     @Test public void service_query_silent_no_service() {
         logOnlyErrors(ServiceExecutorHttp.class, ()->{
             DatasetGraph dsg = env.dsg();

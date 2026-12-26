@@ -178,7 +178,7 @@ public class FmtExprSPARQL {
                 Element el = funcOp.getElement();
                 if ( el == null )
                     el = OpAsQuery.asQuery(funcOp.getGraphPattern()).getQueryPattern();
-                el.visit(fmtElt);
+                fmtElt.visitAsGroup(el);
             }
             finally {
                 out.setAbsoluteIndent(indent);
