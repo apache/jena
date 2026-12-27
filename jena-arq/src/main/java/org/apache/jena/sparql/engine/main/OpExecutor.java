@@ -28,7 +28,6 @@ import java.util.Set;
 
 import org.apache.jena.atlas.iterator.Iter;
 import org.apache.jena.graph.Node;
-import org.apache.jena.query.ARQ;
 import org.apache.jena.query.QueryExecException;
 import org.apache.jena.query.SortCondition;
 import org.apache.jena.sparql.ARQNotImplemented;
@@ -97,13 +96,11 @@ public class OpExecutor {
     protected ExecutionDispatch dispatcher = null;
     protected static final int TOP_LEVEL = 0;
     protected int level = TOP_LEVEL - 1;
-    private final boolean hideBNodeVars;
     protected final StageGenerator stageGenerator;
 
     protected OpExecutor(ExecutionContext execCxt) {
         this.execCxt = execCxt;
         this.dispatcher = new ExecutionDispatch(this);
-        this.hideBNodeVars = execCxt.getContext().isTrue(ARQ.hideNonDistiguishedVariables);
         this.stageGenerator = StageBuilder.chooseStageGenerator(execCxt.getContext());
     }
 
@@ -127,8 +124,6 @@ public class OpExecutor {
     protected QueryIterator execute(OpBGP opBGP, QueryIterator input) {
         BasicPattern pattern = opBGP.getPattern();
         QueryIterator qIter = stageGenerator.execute(pattern, input, execCxt);
-        if ( hideBNodeVars )
-            qIter = new QueryIterDistinguishedVars(qIter, execCxt);
         return qIter;
     }
 
