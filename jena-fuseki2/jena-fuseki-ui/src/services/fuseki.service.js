@@ -29,7 +29,7 @@ class FusekiService {
    */
   constructor (location) {
     this.isOffline = true
-    this.pathname = location.pathname
+    this.pathname = location.pathname.replace(/\/index\.html$/, '/')
   }
 
   /**

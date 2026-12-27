@@ -317,6 +317,17 @@ describe('FusekiService', () => {
     expect(stub.called).to.equal(true)
     stub.restore()
   })
+  it.each([
+    ['/index.html', '/$/server'],
+    ['/fuseki', '/fuseki/$/server'],
+    ['/fuseki/', '/fuseki/$/server'],
+    ['/fuseki/index.html', '/fuseki/$/server'],
+    ['/nested/fuseki/index.html', '/nested/fuseki/$/server'],
+    ['/index.html/fuseki/', '/index.html/fuseki/$/server']
+  ])('resolves the server URL when the UI is opened at %s', (pathname, expected) => {
+    const service = new FusekiService({ pathname })
+    expect(service.getFusekiUrl('/$/server')).to.equal(expected)
+  })
   it('creates a valid URL when using a URL graph name', () => {
     // pathname is managed by the browser, we don't need to test if it has
     // multiple `/`'s... in case it does, the only way to call this code
