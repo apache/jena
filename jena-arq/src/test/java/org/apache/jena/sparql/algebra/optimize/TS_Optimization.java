@@ -39,6 +39,7 @@ import org.junit.platform.suite.api.Suite;
     , TestTransformPromoteTableEmpty.class
     , TestTransformEliminateAssignments.class
     , TestTransformTopN.class
+    , TestTransformExprOneOf.class
     , TestOptimizer.class
 })
 

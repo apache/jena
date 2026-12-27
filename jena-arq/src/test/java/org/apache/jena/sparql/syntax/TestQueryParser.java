@@ -21,8 +21,12 @@
 
 package org.apache.jena.sparql.syntax;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
@@ -30,8 +34,10 @@ import org.apache.jena.atlas.lib.StrUtils;
 import org.apache.jena.atlas.logging.LogCtl;
 import org.apache.jena.query.QueryFactory;
 import org.apache.jena.query.QueryParseException;
+import org.apache.jena.query.Syntax;
 import static org.apache.jena.query.Syntax.*;
 import org.apache.jena.sparql.lang.QueryParserBase;
+import org.apache.jena.update.UpdateFactory;
 import org.slf4j.Logger;
 
 /**
@@ -141,9 +147,133 @@ public class TestQueryParser {
         assertThrows(QueryParseException.class, ()->testParseIRIs("<http://example/abc >"));
     }
 
+    // GH-4481: a comment after "(" or "[" containing a bracket must not be taken as NIL or ANON.
+    @Test public void syntax_comment_paren_in_open_paren() {
+        testParse("""
+            SELECT * { BIND(   # a (comment)
+            1 AS ?x) }
+            """);
+    }
+
+    @Test public void syntax_comment_close_paren_in_open_paren() {
+        testParse("""
+            SELECT * { BIND(   # a ) comment
+            1 AS ?x) }
+            """);
+    }
+
+    @Test public void syntax_comment_open_paren_in_open_paren() {
+        testParse("""
+            SELECT * { BIND(   # a ( comment
+            1 AS ?x) }
+            """);
+    }
+
+    @Test public void syntax_comment_bracket_in_open_bracket() {
+        testParse("""
+            SELECT * { ?s ?p [ # see [x]
+            ?q ?o ] }
+            """);
+    }
+
+    @Test public void syntax_comment_close_bracket_in_open_bracket() {
+        testParse("""
+            SELECT * { ?s ?p [ # see ]
+            ?q ?o ] }
+            """);
+    }
+
+    @Test public void syntax_comment_open_bracket_in_open_bracket() {
+        testParse("""
+            SELECT * { ?s ?p [ # see [
+            ?q ?o ] }
+            """);
+    }
+
+    // NIL and ANON with a comment still work.
+    @Test public void syntax_nil_with_comment() {
+        testParse("""
+            SELECT * { ?s ?p ( # comment (x)
+            ) }
+            """);
+    }
+
+    @Test public void syntax_anon_with_comment() {
+        testParse("""
+            SELECT * { ?s ?p [ # comment [x]
+            ] }
+            """);
+    }
+
+    @Test public void syntax_delete_data_comment() {
+        UpdateFactory.create("""
+            DELETE # DATA is gone
+            WHERE { ?s ?p ?o }
+            """, syntaxARQ);
+    }
+
+    // The comment contains "DATA {" and the keyword DATA follows on the next line.
+    @Test public void syntax_delete_data_comment_data() {
+        UpdateFactory.create("""
+            DELETE # DATA {
+            DATA {}
+            """, syntaxARQ);
+    }
+
     // Test that a URI string can be used in Turtle data
     // and in SPARQL in the same way.
     private static void testParseIRIs(String string) {
         silent(()->QueryFactory.create("SELECT * { "+string+" a <http://example/TYPE> }"));
+    }
+
+    // GH-4484: The line/column of a QueryParseException must match the
+    // position reported in the exception message, i.e. the position of the
+    // offending token, not that of the last successfully parsed token.
+    // The error token ("}") is deliberately on a different line from the
+    // last good token ("?p" / "<x:p>").
+
+    private static final String badQuery  = """
+            SELECT * WHERE {
+              ?s ?p
+            }""";
+    private static final String badUpdate = """
+            INSERT DATA {
+              <x:s> <x:p>
+            }""";
+
+    @Test public void parse_error_position_query_sparql10() { testQueryErrorPosition(syntaxSPARQL_10); }
+    @Test public void parse_error_position_query_sparql11() { testQueryErrorPosition(syntaxSPARQL_11); }
+    @Test public void parse_error_position_query_sparql12() { testQueryErrorPosition(syntaxSPARQL_12); }
+    @Test public void parse_error_position_query_arq()      { testQueryErrorPosition(syntaxARQ); }
+
+    @Test public void parse_error_position_update_sparql11() { testUpdateErrorPosition(syntaxSPARQL_11); }
+    @Test public void parse_error_position_update_sparql12() { testUpdateErrorPosition(syntaxSPARQL_12); }
+    @Test public void parse_error_position_update_arq()      { testUpdateErrorPosition(syntaxARQ); }
+
+    private static void testQueryErrorPosition(Syntax syntax) {
+        QueryParseException ex = assertThrows(QueryParseException.class,
+                                              ()->silent(()->QueryFactory.create(badQuery, syntax)));
+        checkErrorPosition(ex, 3, 1);
+    }
+
+    private static void testUpdateErrorPosition(Syntax syntax) {
+        QueryParseException ex = assertThrows(QueryParseException.class,
+                                              ()->silent(()->UpdateFactory.create(badUpdate, syntax)));
+        checkErrorPosition(ex, 3, 1);
+    }
+
+    private static final Pattern positionInMessage = Pattern.compile("line (\\d+), column (\\d+)");
+
+    private static void checkErrorPosition(QueryParseException ex, int expectedLine, int expectedColumn) {
+        Matcher m = positionInMessage.matcher(ex.getMessage());
+        assertTrue(m.find(), ()->"No position in message: "+ex.getMessage());
+        int msgLine = Integer.parseInt(m.group(1));
+        int msgColumn = Integer.parseInt(m.group(2));
+        // Consistent with the message.
+        assertEquals(msgLine, ex.getLine(), "Line differs from message");
+        assertEquals(msgColumn, ex.getColumn(), "Column differs from message");
+        // And at the expected place.
+        assertEquals(expectedLine, ex.getLine(), "Line");
+        assertEquals(expectedColumn, ex.getColumn(), "Column");
     }
 }

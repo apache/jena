@@ -37,18 +37,17 @@ public class AggCount extends AggregatorBase
 
     public AggCount() { super("COUNT", false, (ExprList)null); }
     @Override
-    public Aggregator copy(ExprList expr)
-    { 
+    public Aggregator copy(ExprList expr) {
         if ( expr != null )
             Log.warn(this, "Copying non-null expression for COUNT(*)");
-        return new AggCount(); }
+        return new AggCount();
+    }
 
     @Override
     public Expr getExpr()       { return null; }
-    
+
     @Override
-    public Accumulator createAccumulator()
-    { 
+    public Accumulator createAccumulator() {
         return new AggCount.AccCount();
     }
 
@@ -60,8 +59,8 @@ public class AggCount extends AggregatorBase
     public String toPrefixString()  { return "(count)"; }
 
     @Override
-    public Node getValueEmpty()     { return NodeConst.nodeZero; } 
-    
+    public Node getValueEmpty()     { return NodeConst.nodeZero; }
+
     @Override
     public int hashCode()   { return HC_AggCount; }
 
@@ -73,13 +72,15 @@ public class AggCount extends AggregatorBase
         return true;
     }
 
-    static class AccCount implements Accumulator
-    {
+    private static class AccCount implements Accumulator {
         private long count = 0;
         public AccCount()   { }
+
         @Override
-        public void accumulate(Binding binding, FunctionEnv functionEnv)
-        { count++; }
+        public void accumulate(Binding binding, FunctionEnv functionEnv) {
+            count++;
+        }
+
         // Errors can't occur.
         @Override
         public NodeValue getValue()             { return NodeValue.makeInteger(count); }

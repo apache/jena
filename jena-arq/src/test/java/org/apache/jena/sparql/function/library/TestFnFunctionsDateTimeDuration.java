@@ -143,7 +143,7 @@ public class TestFnFunctionsDateTimeDuration {
         try {
             E_Function.WarnOnUnknownFunction = false;
             // Possible warning.
-            NodeValue rExpected = expr.eval(null, LibTestExpr.createTest());
+            NodeValue rExpected = expr.eval(null, LibTestExpr.createTestEnv());
             fail("Expected exception: "+exprStr);
         } catch ( ExprEvalException ex) {
         } finally { E_Function.WarnOnUnknownFunction = systemWarnFlag; }

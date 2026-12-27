@@ -24,8 +24,11 @@ package org.apache.jena.sparql.path;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
+import org.apache.jena.atlas.iterator.Iter;
 import org.apache.jena.atlas.lib.StrUtils;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.GraphMemFactory;
@@ -35,8 +38,15 @@ import org.apache.jena.query.Query;
 import org.apache.jena.query.QueryFactory;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFParser;
+import org.apache.jena.shared.PrefixMapping;
+import org.apache.jena.shared.impl.PrefixMappingImpl;
+import org.apache.jena.sparql.algebra.Table;
+import org.apache.jena.sparql.core.Var;
+import org.apache.jena.sparql.engine.binding.Binding;
+import org.apache.jena.sparql.engine.binding.BindingBuilder;
 import org.apache.jena.sparql.exec.*;
 import org.apache.jena.sparql.resultset.ResultsCompare;
+import org.apache.jena.sparql.sse.SSE;
 
 /** Path tests using queries. */
 public class TestPathQuery {
@@ -53,6 +63,34 @@ public class TestPathQuery {
             );
 
     static Graph graph1 = RDFParser.fromString(graphStr1, Lang.TTL).toGraph();
+
+    // RDF 1.2 triple terms.
+    // "<<( :c :p :d )>>" is a term in the graph; ":c", ":p" and ":d" are not nodes of the graph.
+    static String graphStr2 = StrUtils.strjoinNL
+            ("PREFIX : <http://example/>"
+            ,":a :p :b ."
+            ,":b :p <<( :c :p :d )>> ."
+            ,":e :p :f ."
+            ,":g :p <<( :h :q :i )>> ."
+            );
+
+    static Graph graph2 = RDFParser.fromString(graphStr2, Lang.TTL).toGraph();
+
+    // Nested triple terms.
+    static String graphStr3 = StrUtils.strjoinNL
+            ("PREFIX : <http://example/>"
+            ,":j :p <<( :k :p <<( :l :p :m )>> )>> ."
+            );
+
+    static Graph graph3 = RDFParser.fromString(graphStr3, Lang.TTL).toGraph();
+
+    static final String PREFIX = "PREFIX : <http://example/> ";
+
+    static PrefixMapping pmap = new PrefixMappingImpl();
+    static {
+        pmap.setNsPrefixes(PrefixMapping.Standard);
+        pmap.setNsPrefix("", "http://example/");
+    }
 
     @Test public void testPathByQuery_unboundEnds_01() {
         // Query with path
@@ -153,15 +191,143 @@ public class TestPathQuery {
         assertEquals(1, rowCount(g, qs));
     }
 
+    // ---- RDF 1.2 triple terms as path endpoints.
+    // A triple term containing variables, "<<( ?x :p ?y )>>", is a pattern to be
+    // matched by the far end of the path; the nested variables are bound by the match.
+    // It is not a graph node, so it can not be used as a path evaluation start point.
+
+    @Test public void testPathTripleTerm_01() {
+        // path+ to a triple term pattern. The nested variables must be bound.
+        testResults(graph2, PREFIX+"SELECT * { ?s (:p)+ <<( ?x :p ?y )>> }",
+                    "(table"
+                    +"  (row (?s :a) (?x :c) (?y :d))"
+                    +"  (row (?s :b) (?x :c) (?y :d))"
+                    +")");
+    }
+
+    @Test public void testPathTripleTerm_02() {
+        // The same, cross-checked against an equivalent pattern of plain triples.
+        String qsPath     = PREFIX+"SELECT ?s ?x ?y { ?s (:p)+ <<( ?x :p ?y )>> }";
+        String qsExpected = PREFIX+"SELECT ?s ?x ?y "
+                          + "{ { ?s :p <<( ?x :p ?y )>> } UNION { ?s :p ?mid . ?mid :p <<( ?x :p ?y )>> } }";
+        test(graph2, qsPath, qsExpected);
+    }
+
+    @Test public void testPathTripleTerm_03() {
+        // The triple term pattern must constrain the match: ":q", not ":p", inside.
+        testResults(graph2, PREFIX+"SELECT * { ?s (:p)+ <<( ?x :q ?y )>> }",
+                    "(table (row (?s :g) (?x :h) (?y :i)) )");
+    }
+
+    @Test public void testPathTripleTerm_04() {
+        // path* : the zero length path match is the triple term itself.
+        testResults(graph2, PREFIX+"SELECT * { ?s (:p)* <<( ?x :p ?y )>> }",
+                    "(table"
+                    +"  (row (?s :a) (?x :c) (?y :d))"
+                    +"  (row (?s :b) (?x :c) (?y :d))"
+                    +"  (row (?s <<( :c :p :d )>>) (?x :c) (?y :d))"
+                    +")");
+    }
+
+    @Test public void testPathTripleTerm_05() {
+        testResults(graph2, PREFIX+"SELECT * { ?s :p/:p <<( ?x :p ?y )>> }",
+                    "(table (row (?s :a) (?x :c) (?y :d)) )");
+    }
+
+    @Test public void testPathTripleTerm_06() {
+        testResults(graph2, PREFIX+"SELECT * { ?s (:p)? <<( ?x :p ?y )>> }",
+                    "(table"
+                    +"  (row (?s :b) (?x :c) (?y :d))"
+                    +"  (row (?s <<( :c :p :d )>>) (?x :c) (?y :d))"
+                    +")");
+    }
+
+    @Test public void testPathTripleTerm_07() {
+        // Triple term pattern as the start of the path - reverse direction.
+        testResults(graph2, PREFIX+"SELECT * { <<( ?x :p ?y )>> (^:p)+ ?s }",
+                    "(table"
+                    +"  (row (?x :c) (?y :d) (?s :a))"
+                    +"  (row (?x :c) (?y :d) (?s :b))"
+                    +")");
+    }
+
+    @Test public void testPathTripleTerm_08() {
+        // A triple term with no variables is a concrete term: unchanged behaviour.
+        testResults(graph2, PREFIX+"SELECT * { ?s (:p)+ <<( :c :p :d )>> }",
+                    "(table (row (?s :a)) (row (?s :b)) )");
+    }
+
+    @Test public void testPathTripleTerm_09() {
+        // A triple term is never the subject of a triple: no matches.
+        testResults(graph2, PREFIX+"SELECT * { <<( ?x :p ?y )>> (:p)+ ?o }", "(table)");
+    }
+
+    @Test public void testPathTripleTerm_10() {
+        // Triple term patterns at both ends.
+        testResults(graph2, PREFIX+"SELECT * { <<( ?x :p ?y )>> (:p)+ <<( ?a :p ?b )>> }", "(table)");
+    }
+
+    @Test public void testPathTripleTerm_11() {
+        // The same triple term pattern at both ends.
+        testResults(graph2, PREFIX+"SELECT * { <<( ?x :p ?y )>> (:p)+ <<( ?x :p ?y )>> }", "(table)");
+    }
+
+    @Test public void testPathTripleTerm_12() {
+        // A variable inside the triple term, already bound.
+        testResults(graph2, PREFIX+"SELECT * { VALUES ?x { :c } ?s (:p)+ <<( ?x :p ?y )>> }",
+                    "(table"
+                    +"  (row (?x :c) (?s :a) (?y :d))"
+                    +"  (row (?x :c) (?s :b) (?y :d))"
+                    +")");
+    }
+
+    @Test public void testPathTripleTerm_13() {
+        // A variable inside the triple term, already bound to a value that does not match.
+        testResults(graph2, PREFIX+"SELECT * { VALUES ?x { :h } ?s (:p)+ <<( ?x :p ?y )>> }", "(table)");
+    }
+
+    @Test public void testPathTripleTerm_14() {
+        // Nested triple term patterns.
+        testResults(graph3, PREFIX+"SELECT * { ?s (:p)+ <<( ?x :p <<( ?y :p ?z )>> )>> }",
+                    "(table (row (?s :j) (?x :k) (?y :l) (?z :m)) )");
+    }
+
+    /** Check the rows of a query against an SSE table of expected rows. */
+    private void testResults(Graph graph, String queryString, String tableString) {
+        Table expected = SSE.parseTable(tableString, pmap);
+        List<Binding> rows = Iter.iter(QueryExec.graph(graph).query(queryString).select())
+                                .map(TestPathQuery::projectNamed).toList();
+        List<Binding> rowsExpected = Iter.toList(expected.rows());
+        boolean same = ResultsCompare.equalsExact(rows, rowsExpected);
+
+        // Debug. If the test is failing, leave some information around.
+        if ( ! same ) {
+            System.out.println(queryString);
+            System.out.println("Actual:   "+rows);
+            System.out.println("Expected: "+rowsExpected);
+        }
+        assertTrue(same);
+    }
+
+    /** Drop internal variables (e.g. the ones introduced by path flattening). */
+    private static Binding projectNamed(Binding binding) {
+        BindingBuilder builder = Binding.builder();
+        binding.vars().forEachRemaining(v -> {
+            if ( Var.isNamedVar(v) )
+                builder.add(v, binding.get(v));
+        });
+        return builder.build();
+    }
+
     private long rowCount(Graph graph, String queryString) {
         Query query = QueryFactory.create(queryString);
         RowSet rs = QueryExec.graph(graph).query(query).select();
         return RowSetOps.count(rs);
     }
 
-    private void test(Graph graph12, String qsPath, String qsExpected) {
-        RowSetRewindable rs1 = exec(graph1, qsPath);
-        RowSetRewindable rs2 = exec(graph1, qsExpected);
+    private void test(Graph graph, String qsPath, String qsExpected) {
+        RowSetRewindable rs1 = exec(graph, qsPath);
+        RowSetRewindable rs2 = exec(graph, qsExpected);
         boolean same = rowSetEquals(rs1, rs2);
 
         // Debug. If the test is failing, leave some information around.

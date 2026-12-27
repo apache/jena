@@ -42,20 +42,16 @@ public class AggGroupConcat extends AggregatorBase
     private final String separator;
     private final String effectiveSeparator;
 
-    public AggGroupConcat(Expr expr, String separator)
-    {
-        this(expr, 
-             ( separator != null ) ? separator : SeparatorDefault ,
-             separator);
-    } 
-    
-    private AggGroupConcat(Expr expr, String effectiveSeparator, String separatorSeen)
-    {
+    public AggGroupConcat(Expr expr, String separator) {
+        this(expr, (separator != null) ? separator : SeparatorDefault, separator);
+    }
+
+    private AggGroupConcat(Expr expr, String effectiveSeparator, String separatorSeen) {
         super("GROUP_CONCAT", false, expr);
         this.separator = separatorSeen;
-        this.effectiveSeparator = effectiveSeparator; 
+        this.effectiveSeparator = effectiveSeparator;
     }
-    
+
     @Override
     public Aggregator copy(ExprList expr) { return new AggGroupConcat(expr.get(0), effectiveSeparator, separator); }
 
@@ -63,12 +59,12 @@ public class AggGroupConcat extends AggregatorBase
     public String toPrefixString() {
         return prefixGroupConcatString(super.isDistinct,  separator, getExprList());
     }
-    
+
     @Override
     public String asSparqlExpr(SerializationContext sCxt) {
         return asSparqlExpr(isDistinct, separator, exprList, sCxt);
     }
-    
+
     protected static String asSparqlExpr(boolean isDistinct, String separator, ExprList exprs, SerializationContext sCxt) {
         IndentedLineBuffer x = new IndentedLineBuffer();
         x.append("GROUP_CONCAT(");
@@ -82,13 +78,13 @@ public class AggGroupConcat extends AggregatorBase
             x.append(y);
             x.append("'");
         }
-            
+
         x.append(")");
-        
+
         return x.asString();
     }
-    
-    protected static String prefixGroupConcatString(boolean isDistinct, String separator, ExprList exprs) { 
+
+    protected static String prefixGroupConcatString(boolean isDistinct, String separator, ExprList exprs) {
         IndentedLineBuffer x = new IndentedLineBuffer();
         x.append("(");
         x.append("group_concat");
@@ -101,7 +97,7 @@ public class AggGroupConcat extends AggregatorBase
             x.append(y);
             x.append("')");
         }
-        x.incIndent(); 
+        x.incIndent();
         for ( Expr e : exprs ) {
             x.append(" ");
             WriterExpr.output(x, e, null);
@@ -110,21 +106,20 @@ public class AggGroupConcat extends AggregatorBase
         x.append(")");
         return x.asString();
     }
-    
+
     @Override
-    public Accumulator createAccumulator()
-    { 
+    public Accumulator createAccumulator() {
         return new AccGroupConcat(getExpr(), effectiveSeparator);
     }
 
     public String getSeparator() { return separator; }
 
     @Override
-    public Node getValueEmpty() { return NodeConst.emptyString; } 
-    
+    public Node getValueEmpty() { return NodeConst.emptyString; }
+
     @Override
     public int hashCode()   { return HC_AggCountVar ^ exprList.hashCode(); }
-    
+
     @Override
     public boolean equals(Aggregator other, boolean bySyntax) {
         if ( other == null ) return false;
@@ -137,31 +132,31 @@ public class AggGroupConcat extends AggregatorBase
     }
 
     // ---- Accumulator
-    private static class AccGroupConcat extends AccumulatorExpr
-    {
+    private static class AccGroupConcat extends AccumulatorExpr {
         private StringBuilder stringSoFar = new StringBuilder();
         private boolean first = true;
         private final String separator;
 
-        public AccGroupConcat(Expr expr, String sep)
-        { super(expr, false); this.separator = sep; }
+        public AccGroupConcat(Expr expr, String sep) {
+            super(expr, false);
+            this.separator = sep;
+        }
 
         @Override
-        protected void accumulate(NodeValue nv, Binding binding, FunctionEnv functionEnv)
-        { 
+        protected void accumulate(NodeValue nv, Binding binding, FunctionEnv functionEnv) {
             String str = nv.asString();
-            if ( ! first )
+            if ( !first )
                 stringSoFar.append(separator);
             stringSoFar.append(str);
             first = false;
         }
-        
-        @Override
-        protected void accumulateError(Binding binding, FunctionEnv functionEnv)
-        {}
 
         @Override
-        public NodeValue getAccValue()
-        { return NodeValue.makeString(stringSoFar.toString()); }
+        protected void accumulateError(Binding binding, FunctionEnv functionEnv) {}
+
+        @Override
+        public NodeValue getAccValue() {
+            return NodeValue.makeString(stringSoFar.toString());
+        }
     }
 }

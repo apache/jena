@@ -21,9 +21,6 @@
 
 package org.apache.jena.sparql.expr;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import java.util.function.Predicate;
 
 import org.apache.jena.graph.Node;
@@ -38,6 +35,8 @@ import org.apache.jena.sparql.sse.SSE;
 import org.apache.jena.sparql.util.Context;
 import org.apache.jena.sparql.util.ExprUtils;
 import org.apache.jena.sparql.util.NodeFactoryExtra;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 public class LibTestExpr {
 
@@ -57,32 +56,35 @@ public class LibTestExpr {
         return ExprUtils.parse(exprString, pmap);
     }
 
-    /** Create an execution environment suitable for testing functions and expressions */
-    public static FunctionEnv createTest()
-    {
+    /**
+     * Create an execution environment suitable for testing functions and expressions
+     */
+    public static FunctionEnv createTestEnv() {
         Context cxt = ARQ.getContext().copy();
         cxt.set(ARQConstants.sysCurrentTime, NodeFactoryExtra.nowAsDateTime());
         return new FunctionEnvBase(cxt);
     }
 
+    /** Parse and evaluate an expression given as a string. */
     public static NodeValue eval(String exprString) {
         Expr expr = parse(exprString);
-        NodeValue result = expr.eval(null, new FunctionEnvBase());
+        NodeValue result = expr.eval(null, createTestEnv());
         return result;
     }
 
+    /** Parse and evaluate an expression string, and test the value of the result. */
     public static void test(String exprStr, String exprStrExpected) {
         Expr expr = parse(exprStrExpected);
-        NodeValue rExpected = expr.eval(null, LibTestExpr.createTest());
+        NodeValue rExpected = expr.eval(null, LibTestExpr.createTestEnv());
         test(exprStr, rExpected);
     }
 
     /** SSE syntax */
     public static void testSSE(String functionExprStr, String exprStrExpected) {
         Expr expected = SSE.parseExpr(exprStrExpected);
-        NodeValue vExpected = expected.eval(null, LibTestExpr.createTest());
+        NodeValue vExpected = expected.eval(null, LibTestExpr.createTestEnv());
         Expr actual = SSE.parseExpr(functionExprStr);
-        NodeValue vActual = expected.eval(null, LibTestExpr.createTest());
+        NodeValue vActual = expected.eval(null, LibTestExpr.createTestEnv());
         assertTrue(sameValueSameDatatype(vExpected, vActual), ()->"Expected = " + expected + " : Actual = " + actual);
     }
 
@@ -93,7 +95,7 @@ public class LibTestExpr {
 
     public static void test(String exprStr, NodeValue expected) {
         Expr expr = parse(exprStr);
-        NodeValue actual = expr.eval(null, LibTestExpr.createTest());
+        NodeValue actual = expr.eval(null, LibTestExpr.createTestEnv());
         assertTrue(sameValueSameDatatype(expected, actual), ()->"Expected = " + expected + " : Actual = " + actual);
     }
 
@@ -103,7 +105,7 @@ public class LibTestExpr {
 
     public static void testSameObject(String exprStr, NodeValue expected) {
         Expr expr = parse(exprStr);
-        NodeValue actual = expr.eval(null, LibTestExpr.createTest());
+        NodeValue actual = expr.eval(null, LibTestExpr.createTestEnv());
         assertTrue(expected.equals(actual), ()->"Expected = " + expected + " : Actual = " + actual);
     }
 
@@ -124,7 +126,7 @@ public class LibTestExpr {
 
     public static void test(String exprStr, Predicate<NodeValue> test) {
         Expr expr = parse(exprStr);
-        NodeValue r = expr.eval(null, LibTestExpr.createTest());
+        NodeValue r = expr.eval(null, LibTestExpr.createTestEnv());
         assertTrue(test.test(r), ()->exprStr);
     }
 
@@ -169,8 +171,8 @@ public class LibTestExpr {
     }
 
 
-    public static void testError(String exprString) {
+    public static <T extends Exception> T testError(String exprString, Class<T> expectedException) {
         Expr expr = ExprUtils.parse(exprString, pmap);
-        expr.eval(null, new FunctionEnvBase());
+        return assertThrows(expectedException, () -> expr.eval(null, new FunctionEnvBase()));
     }
 }

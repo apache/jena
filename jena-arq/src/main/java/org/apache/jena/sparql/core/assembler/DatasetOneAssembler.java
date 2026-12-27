@@ -41,9 +41,10 @@ import org.apache.jena.sparql.util.graph.GraphUtils;
  * <p>
  * General datasets and SPARQL Update can create graphs by inserting a quad.
  * The dataset returned by this assembler does not support that.
- *
- * @see DatasetAssembler {@code DatasetAssembler}, for a general dataset.
- * @see InMemDatasetAssembler {@code InMemDatasetAssembler}, for a fully transactional, in-memory dataset.
+ * <p>
+ * See {@link DatasetAssembler} for a general dataset.
+ * <p>
+ * See {@link InMemDatasetAssembler}, for a fully transactional, in-memory dataset.
  */
 public class DatasetOneAssembler extends NamedDatasetAssembler  {
 

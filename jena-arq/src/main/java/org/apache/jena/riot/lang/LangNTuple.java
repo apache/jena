@@ -32,6 +32,7 @@ import org.apache.jena.riot.tokens.StringType;
 import org.apache.jena.riot.tokens.Token ;
 import org.apache.jena.riot.tokens.TokenType ;
 import org.apache.jena.riot.tokens.Tokenizer ;
+import org.apache.jena.sparql.util.Context;
 import org.slf4j.Logger ;
 import org.slf4j.LoggerFactory ;
 
@@ -57,8 +58,17 @@ public abstract class LangNTuple<X> extends LangBase implements Iterator<X>
 
     protected boolean skipOnBadTerm = false ;
 
-    protected LangNTuple(Tokenizer tokens, ParserProfile profile, StreamRDF dest) {
-        super(tokens, profile, dest);
+    // The depth of nested structure
+    //  * triple terms <<()>>
+    //
+    // These all consume stack so we have one limit to stop stack overflow
+    private final int recursionLimit;
+    private final static int defaultRecursionLimit = 500;
+    private int nestingDepth = 0;
+
+    protected LangNTuple(Tokenizer tokens, ParserProfile profile, StreamRDF dest, Context context) {
+        super(tokens, profile, dest, context);
+        recursionLimit = chooseRecursionLimit(context, defaultRecursionLimit);
     }
 
     // Assumes no syntax errors.
@@ -69,11 +79,14 @@ public abstract class LangNTuple<X> extends LangBase implements Iterator<X>
 
     @Override
     public final X next() {
-        return parseOne();
+        return parseOneStatement();
     }
 
-    /** Parse one tuple - return object to be sent to the sink or null for none */
-    protected abstract X parseOne() ;
+    /**
+     * Parse one tuple - return object to be sent to the sink or null for none.
+     * null is returned for VERSION
+     */
+    protected abstract X parseOneStatement() ;
 
     /** Note a tuple not being output */
     protected void skipOne(X object, String printForm, long line, long col) {
@@ -82,9 +95,60 @@ public abstract class LangNTuple<X> extends LangBase implements Iterator<X>
 
     protected abstract Node tokenAsNode(Token token) ;
 
+    // NT and NQ VERSION keyword. It must be upper case.
+    protected static String kwVERSION = "VERSION";
+
+    /**
+     * Parse a possible VERSION directive or other keyword directive.
+     * Return true for seen keyword, false for not a keyword, including EOF.
+     * Throw error on bad directive.
+     * @deprecated Renamed as {@link #parsePossibleKeywordDirective}
+     */
+    @Deprecated(forRemoval = true)
+    protected final boolean parsePossibleVersion() {
+        return parsePossibleKeywordDirective();
+    }
+
+    /**
+     * Parse a possible VERSION directive or other keyword directive.
+     * Return true for seen keyword, false for not a keyword, including EOF.
+     * Throw error on bad directive.
+     */
+    protected final boolean parsePossibleKeywordDirective() {
+        Token token = peekToken();
+        // Parse version lines.
+        if ( token.isEOF() || ! token.hasType(TokenType.KEYWORD) )
+            return false;
+
+        // Move over keyword
+        nextToken();
+        String KW = token.getImage();
+        if ( KW.equals(kwVERSION) ) {
+            // VERSION
+            Token token2 = peekToken();
+            if ( token2.isEOF() )
+                exception(token, "Expected version string after VERSION keyword");
+            expect("Expected string for VERSION", token2.getType());
+
+            StringType stringType = token2.getStringType();
+            if ( stringType != StringType.STRING2 )
+                exception(token, "Expected \"-quoted string for the version");
+            String versionStr = token2.getImage();
+            dest.version(versionStr);
+            return true;
+        }
+        handleUnrecognizedKeywordDirective(token, KW);
+        // We saw a keyword directive.
+        return true;
+    }
+
+    protected void handleUnrecognizedKeywordDirective(Token token, String directive) {
+        exception(token, "Unrecognized keyword for directive: %s", directive);
+    }
+
     // One triple, not including terminator.
     protected final Triple parseTriple() {
-        Token token = peekToken();
+        Token token = peekToken();      // Remember for line/column
         Node s = parseSubject();
         Node p = parsePredicate();
         Node o = parseObject();
@@ -125,9 +189,14 @@ public abstract class LangNTuple<X> extends LangBase implements Iterator<X>
         if ( token.isEOF() )
             exception(token, "Premature end of file: %s", token);
         Node term;
-        if ( token.hasType(TokenType.L_TRIPLE) )
-            term = parseTripleTerm();
-        else {
+        if ( token.hasType(TokenType.L_TRIPLE) ) {
+            if ( nestingDepth >= recursionLimit )
+                exception(peekToken(), "Recursion limit exceeded for triple terms ("+nestingDepth+")");
+            nestingDepth++;
+            try {
+                term = parseTripleTerm();
+            } finally { nestingDepth-- ; }
+        } else {
             checkRDFTerm(posn, token);
             term = tokenAsNode(token);
         }

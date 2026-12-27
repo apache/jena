@@ -21,9 +21,6 @@
 
 package org.apache.jena.sparql.algebra.optimize;
 
-import static org.apache.jena.sparql.expr.NodeValue.FALSE;
-import static org.apache.jena.sparql.expr.NodeValue.TRUE;
-
 import org.apache.jena.sparql.ARQInternalErrorException;
 import org.apache.jena.sparql.algebra.Op;
 import org.apache.jena.sparql.algebra.TransformCopy;
@@ -34,9 +31,9 @@ import org.apache.jena.sparql.expr.*;
 public class TransformExpandOneOf extends TransformCopy
 {
     public TransformExpandOneOf() {}
-    
-    // Expressions to expand can be in two places: OpFilter and the expr of OpLeftJoin. 
-    
+
+    // Expressions to expand can be in two places: OpFilter and the expr of OpLeftJoin.
+
     @Override
     public Op transform(OpFilter opFilter, Op subOp) {
         ExprList exprList = opFilter.getExprs();
@@ -54,7 +51,7 @@ public class TransformExpandOneOf extends TransformCopy
             return opLeftJoin;
         ExprList exprList2 = process(exprList);
         if ( exprList2 == null )
-            return opLeftJoin;
+            return super.transform(opLeftJoin, opLeft, opRight);
         return OpLeftJoin.create(opLeft, opRight, exprList2);
     }
 
@@ -63,40 +60,41 @@ public class TransformExpandOneOf extends TransformCopy
             return null;
         return expand(exprList);
     }
-    
-    /** Prescan to see if anything to consider */ 
+
+    /** Pre-scan to see if there is anything to consider */
     private static boolean interesting(ExprList exprList) {
         return exprList.getList().stream().anyMatch((e) -> processable(e));
     }
 
-    /** Check whether the expression is to be processed here */ 
+    /** Check whether the expression is to be processed here */
     private static boolean processable(Expr e) {
-        return (e instanceof E_OneOfBase) && ((E_OneOfBase)e).getRHS().size() < REWRITE_LIMIT;
+        if ( e instanceof E_OneOfBase oneOfBase ) {
+            // Don't replace "expr IN ()" or "expr NOT IN ()" -- expr still needs evaluating for errors.
+            if ( oneOfBase.getRHS().isEmpty() )
+                return false;
+            if ( oneOfBase.getRHS().size() < REWRITE_LIMIT )
+                return true;
+        }
+        return false;
     }
 
     /*package*/ static int REWRITE_LIMIT = 250;
 
     private static ExprList expand(ExprList exprList) {
         ExprList exprList2 = new ExprList() ;
-        
+
         for ( Expr e : exprList ) {
 
             if ( !processable(e) ) {
+                // Includes a test for "IN ()" which is not to be processed.
                 exprList2.add(e);
                 continue;
             }
 
-            if ( e instanceof E_OneOf ) {
+            if ( e instanceof E_OneOf exprOneOf ) {
                 // ?x IN (a,b) ===> (?x == a) || (?x == b)
-                // ?x IN () ===> false
-
-                E_OneOf exprOneOf = (E_OneOf)e ;
-                if ( exprOneOf.getRHS().size() > REWRITE_LIMIT )
-                    // Too large - leave it alone.
-                    continue;
                 Expr x = exprOneOf.getLHS();
                 Expr disjunction = null;
-                // if ?x IN () then it's false regardless.
                 for ( Expr sub : exprOneOf.getRHS() ) {
                     Expr e2 = new E_Equals(x, sub);
                     if ( disjunction == null )
@@ -106,26 +104,15 @@ public class TransformExpandOneOf extends TransformCopy
                 }
 
                 if ( disjunction == null )
-                    exprList2.add(FALSE);
-                else
-                    exprList2.add(disjunction);
+                    throw new ARQInternalErrorException() ;
+                exprList2.add(disjunction);
                 continue;
             }
-            if ( e instanceof E_NotOneOf ) {
+            if ( e instanceof E_NotOneOf exprNotOneOf) {
                 // ?x NOT IN (a,b) ===> (?x != a) && (?x != b)
-                // ?x NOT IN () ===> TRUE (or nothing)
-                E_NotOneOf exprNotOneOf = (E_NotOneOf)e;
-                if ( exprNotOneOf.getRHS().size() > REWRITE_LIMIT )
-                    // Too large - leave it alone.
-                    continue ;
                 Expr x = exprNotOneOf.getLHS() ;
-                if ( exprNotOneOf.getRHS().size() == 0 )
-                    exprList2.add(TRUE) ;
-                else
-                {
-                    for ( Expr sub : exprNotOneOf.getRHS() )
-                        exprList2.add(new E_NotEquals(x, sub)) ;
-                }
+                for ( Expr sub : exprNotOneOf.getRHS() )
+                    exprList2.add(new E_NotEquals(x, sub)) ;
                 continue ;
             }
             throw new ARQInternalErrorException() ;

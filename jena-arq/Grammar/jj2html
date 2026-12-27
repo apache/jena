@@ -22,7 +22,6 @@
 ## Check tokens exist and are used
 ## Validate
 
-
 if ( $#ARGV != 1 )
 {
     print STDERR "Usage: grammar.txt tokens.txt\n" ;
@@ -53,9 +52,14 @@ $grammar =~ s!^[\n\s]*!\n! ;
 # Merge alts
 $grammar =~ s!\n\s*\|!\ |!g ;
 
+# Tab after |
+$grammar =~ s!\|\t!\| !g ;
+
 $tokens =~ s!//.*!!g ;
 $tokens =~ s!\r!!g ;
 
+# Hard gap in the table.
+$gap = "";
 
 ## Grammar
 #print "GRAMMAR\n" ;
@@ -78,7 +82,7 @@ for $g (@g) {
 
     $rulebody =~ s!^\s*!! ;
     $rulebody =~ s!\s*$!! ;
-    $rulebody =~ s! <EOF>$!! ;    
+    $rulebody =~ s! <EOF>$!! ;
     
     # Remove outer brackets
     #    $rulebody =~ s!^\((.*)\)$!$1! ;
@@ -89,13 +93,13 @@ for $g (@g) {
     warn "Duplicate rule (grammar): $rulename\n" if defined($ruleMap{$rulename}) ;
     $ruleMap{$rulename} = $rulebody ;
 
-##     print "----------\n" ;
-##     print $rulename,"\n" ;
-##     print $rulebody,"\n" ;
+    ##     print "----------\n" ;
+    ##     print $rulename,"\n" ;
+    ##     print $rulebody,"\n" ;
 }
 
 
-# Tokens
+## Set up tokens mapping
 # Produced by "jj2tokens"
 # Hand edited to indicate the inlines
 
@@ -131,7 +135,7 @@ for $t (@t) {
     
 }
 
-# Table
+## Output a document wrapper
 
 if ( ! $TABLE ) {
     print "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" ;
@@ -144,30 +148,72 @@ if ( ! $TABLE ) {
     print "<title>SPARQL Grammar</title>\n" ;
     print "<style type=\"text/css\">\n" ;
 
-    # .token inline
-    # .ruleHead
-    # .ruleBody
-
     print <<'EOF' ;
-div.grammarTable table * { border-width: 0 ; }
-div.grammarTable table * tr { border: 1px solid black ; }
 
-.grammar     { text-align: left ; vertical-align: top ; }
-.token       { color: #3f3f5f; }
+      table { border-collapse: collapse }
+      table td, table th { border: 1px solid #444; padding: 0.2em 0.3em; }
+
+      /* Grammar table */
+      div.grammarTable {
+          /* The family is repeated so the table sizes against the document
+             font: with a lone "monospace", browsers switch to their smaller
+             fixed-width default and the 90% resolves against that instead. */
+          font-family: monospace, monospace;
+          font-size: 85%;
+	  width: 700px;
+	  margin-left: 40px;
+      }
+
+      div.grammarTable table {
+          border: 1px solid #AAA;
+          border-collapse: collapse;
+      }
+
+      /* The grammar table draws its own horizontal rules, one per production,
+         so the cells contribute no borders of their own. */
+      div.grammarTable td {
+          border: 0;
+          vertical-align: baseline;
+      }
+
+      div.grammarTable tr {
+          border-top: 1px solid #AAA;
+      }
+
+      /* Continuation lines of a multi-alternative production: no rule above. */
+      div.grammarTable tr.gRuleContinue {
+          border-top: 0;
+      }
+
+      .darkmode table td, .darkmode table th { border-color: #AAA; }
+
+      @media (max-width: 850px) {
+          table th, table td { padding: 3px 4px;}
+      }                   
+
+/*
 .gRuleHead   { font-style: italic ; font-family: monospace ; }
 .gRuleBody   { font-family: monospace ; }
 .gRuleLabel  { font-family: monospace ; }
-EOF
+.gRuleProd   { font-family: monospace ; }
+*/
 
+EOF
     print "</style>\n" ;
     print "</head>\n";
     print "<body>\n";
+    print "<div style=\"margin-top: 50px;\"></div>\n";
 
     print "\n" ;
 } ## End TABLE
 
-$indent = "        ";
-## $indent = "";
+## If inline in the text
+$indent     = "      " ;
+## If via reSpec data-include=
+$indent = "";
+
+$indentRuleExtra = "      " ;
+$indentRule = $indent. $indentRuleExtra ;
 
 print $indent,"<div class=\"grammarTable\">\n" ;
 print $indent,"  <table><tbody>\n" ;
@@ -178,65 +224,12 @@ for $r (@rules) {
     $DEBUG = 0 ;
     $ruleNum++ ;
     $rulename = $r ;
+
+##     if ( $rulename ne "BuiltInCall" ) {
+## 	next;
+##     }
     
-    $rulebody = $ruleMap{$rulename} ;
-
-##    $DEBUG = 1 if ( $rulename =~ /Prolog/ ) ;
-
-
-    if ( $DEBUG ) {
-        print STDERR "\n" ;
-        print STDERR "Rule: $rulename\n" ; 
-        print STDERR "Body: $rulebody\n" ; 
-    }
-
-    $ruleBodyStr = $rulebody ;
-    # Escape HTML chars before adding markup.
-    $ruleBodyStr = esc($ruleBodyStr) ;
-    
-    # Inlines
-    for $k (keys %inline) {
-        $s = '<span class="token">' . esc($inline{$k}) . '</span>' ;
-        $k = esc($k) ;
-        # Assumes escaped <> round tokens.
-        $k = quotemeta $k ;
-        $ruleBodyStr =~ s/$k/$s/g ;
-    }
-
-    if ( $DEBUG ) {
-        print STDERR "After inlining\n" ;
-        print STDERR $ruleBodyStr,"\n" ; ; 
-    }
-
-    # Add hrefs - issue if one is a substring of another \W helps.
-
-    for $k (keys %ruleMap) {
-        $s = '<a href="#r' . sane($k) . '">' . esc($k) . '</a>' ;
-
-        $k = esc($k) ;
-        $k = quotemeta $k ;
-
-##      if ( $DEBUG )
-##      {
-##        print STDERR "K:$k\n" ;  
-##      }
-
-
-        $ruleBodyStr =~ s/(?=\W)(\s*)$k(\s*)(?=\W)/$1$s$2/g ;
-        $ruleBodyStr =~ s/^$k(\s*)(?=\W)/$s$1/g ;
-        $ruleBodyStr =~ s/(?=\W)(\s*)$k$/$1$s/g ;
-        $ruleBodyStr =~ s/^$k$/$s/g ;
-    }
-    
-    if ( $DEBUG ) {
-        print STDERR "After hrefs\n" ;
-        print STDERR $ruleBodyStr,"\n" ; ; 
-    }
-
-    #exit if $ruleNum > 2 ;
-
-    $ruleId = sane("r".$rulename) ;
-
+    ## Trigger for splitting tables
     if($rulename eq 'IRIREF') {
         print $indent,"  </tbody></table>\n" ;
         print $indent,"</div>\n" ;
@@ -245,43 +238,84 @@ for $r (@rules) {
         print $indent,"  <table><tbody>\n" ;
     }
 
-    print "\n" ;
-    $indentRule = "              ";
-    ##$indentRule = "";
-    print $indentRule,"<tr style=\"vertical-align: baseline\">\n";
+    $rulebody = $ruleMap{$rulename} ;
+
+    if ( $DEBUG ) {
+        print STDERR "\n" ;
+        print STDERR "Rule: $rulename\n" ; 
+        print STDERR "Body: $rulebody\n" ; 
+    }
     
-    $rlabel = '[' . $ruleNum .  ']&nbsp;&nbsp;' ;
+    if ( $rulename eq "UnaryExpression" ||
+	 $rulename eq "Aggregate" ||
+         $rulename eq "BuiltInCall" )
+    {
+	if ( $rulename eq "Aggregate" ) {
+	    # Strip outer ()
+	    $rulebody =~ s/^\(\s*(.*)\s*\)$/$1/ ;       
+	    $rulebody =~ s/^\s+// ;
+##	    print STDERR "$rulebody\n";
+	}
+	
+	## Multiple line rules.
+	## Be careful not to split and use of | inside a production
+	## The negative look ahead is for BNODE and Aggregate
+    	@parts = split(/\|(?!\s*(?:<NIL>|Expression))/, $rulebody);
+	($production, @productionCont) = @parts;
+    } else {
+	$production = $rulebody;
+	@productionCont = ();
+    }
 
-    print $indentRule,"  <td><code>",$rlabel,"</code></td>\n" ;
-
+    ### First line
+    ## First part: <td>[123]</td>
+    $ruleId = sane("r".$rulename) ;
+    print "\n" ;
+    print $indentRule,"<tr>\n";
+    $rlabel = "[" . $ruleNum .  "]${gap}" ;
+    print $indentRule,"  <td class=\"gRuleLabel\">",$rlabel,"</td>\n" ;
+    
+    ## Second part: <td>rulename</td>
     $rn = $rulename;
+    ## Tokens have <>
     $rn =~ s!^<!!; 
     $rn =~ s!>$!!; 
-    
     print $indentRule,
-        '  <td><code><span class="doc-ref" id="',$ruleId,'">',
+        "  <td class=\"gRuleHead\"><span class=\"doc-ref\" id=\"$ruleId\">",
         esc($rn),
-        '</span></code></td>',"\n";
-    
-    print $indentRule,"  <td>&nbsp;&nbsp;::=&nbsp;&nbsp;</td>\n" ;
-    
-    $ruleBodyStr = fixupRule($rulename, $ruleBodyStr) ;
-    print $indentRule,"  <td>",code('gRuleBody',$ruleBodyStr),"</td>\n" ;
+        "</span></td>\n";
 
+    ## Third part: <td>::=</td>
+    print $indentRule,"  <td class=\"gProd\">${gap}::=${gap}</td>\n" ;
+
+    ## Fourth part: The production body
+    $ruleBodyStr = processRuleLine($rulename, $production);
+
+    print $indentRule,"  <td class=\"gRuleBody\">", $ruleBodyStr, "</td>\n" ;
     print $indentRule,"</tr>\n" ;
 
-    #    $rule{$rulename, $rulebody) ;
-    #    print $rulename , "\n" ;
+    ### Continuation lines.
+
+    for $bodyCont (@productionCont) {
+	print $indentRule, "<tr class=\"gRuleContinue\">\n";
+	print $indentRule, "  <td colspan=\"2\"></td>\n";
+	print $indentRule, "  <td class=\"gProd\">${gap}&nbsp;&nbsp;|${gap}</td>\n";
+	$contBodyStr = processRuleLine($rulename, $bodyCont);
+	print $indentRule, "  <td class=\"gRuleBody\">", $contBodyStr,"</td>\n" ;
+	print $indentRule, "</tr>\n" ;
+    }
 }
 
 print $indent,"  </tbody></table>\n" ;
 print $indent,"</div>\n" ;
 
+## Document wrapper
 if ( !$TABLE ) {
     print "\n" ;
     print "</body>\n" ;
     print "</html>\n" ;
 }
+##
 
 sub readFile {
     my $f = $_[0] ;
@@ -305,21 +339,54 @@ sub sane {
     return $a ;
 }
 
-sub code {
-    my $c = $_[0] ;
-    my $t = $_[1] ;
-    return '<code class="' . $c . '">' . $t . '</code>' ;
-}
+## Convert the input format to HTML
+sub processRuleLine {
+    my $rulename = $_[0] ;
+    my $ruleBodyStr = $_[1] ;
+    # Escape HTML chars before adding markup.
+    $ruleBodyStr = esc($ruleBodyStr) ;
+    # Inlines
+    for $k (keys %inline) {
+        $s = '<span class="token">' . esc($inline{$k}) . '</span>' ;
+        $k = esc($k) ;
+        # Assumes escaped <> round tokens.
+        $k = quotemeta $k ;
+        $ruleBodyStr =~ s/$k/$s/g ;
+    }
 
-sub fixupHead {
-    my $head = $_[0] ;
-    # Remove <> around tokens.
-    $head =~ s/&lt;(\w+)&gt;/$1/g ;
-    return $head ;
-}
+    if ( $DEBUG ) {
+        print STDERR "After inlining\n" ;
+        print STDERR $ruleBodyStr,"\n" ; ; 
+    }
 
+    # Add hrefs - issue if one is a substring of another \W helps.
+
+    for $k (keys %ruleMap) {
+        $s = '<a href="#r' . sane($k) . '">' . esc($k) . '</a>' ;
+
+        $k = esc($k) ;
+        $k = quotemeta $k ;
+        $ruleBodyStr =~ s/(?=\W)(\s*)$k(\s*)(?=\W)/$1$s$2/g ;
+        $ruleBodyStr =~ s/^$k(\s*)(?=\W)/$s$1/g ;
+        $ruleBodyStr =~ s/(?=\W)(\s*)$k$/$1$s/g ;
+        $ruleBodyStr =~ s/^$k$/$s/g ;
+    }
+    
+    if ( $DEBUG ) {
+        print STDERR "After hrefs\n" ;
+        print STDERR $ruleBodyStr,"\n" ; ; 
+    }
+
+    $ruleBodyStr = fixupRule($rulename, $ruleBodyStr) ;
+    $ruleBodyStr =~ s/^\s+//;
+    $ruleBodyStr =~ s/\s+$//;
+    return $ruleBodyStr;
+}
+    
+
+## Some cleaning and tuning
 sub fixupRule {
-    my $head = $_[0] ;
+    my $ruleName = $_[0] ;
     my $body = $_[1] ;
 
     # Remove unnecessary ()
@@ -338,88 +405,11 @@ sub fixupRule {
     # Remove <> around tokens.
     $body =~ s/&lt;(\w+)&gt;/$1/g ;
 
-    # Specials
-    # Split long bodies
-    if ( $head eq "CallExpression" ||
-         $head eq "UnaryExpression" ||
-         $head eq "<NCCHAR1p>" ||
-         $head eq "PatternElement" ||
-         $head eq "BuiltInCall" )
-    {
-        $body =~ s%\|%\<br/\>\|%g ;
-        $body =~ s/^\s+// ;
-        $body = "&nbsp;&nbsp;".$body ;
-    }
-
-    if ( $head eq "Aggregate" )
-    {
-        # Strip outer ()
-        $body =~ s/^\(\s*(.*)\s*\)$/$1/ ;       
-        ## Be careful of nested | in COUNT
-        $body =~ s%(\| \<span class="token")%\<br/\>$1%g ;
-        $body =~ s/^\s+// ;
-        $body = "&nbsp;&nbsp;".$body ;
-    }
-
-
-    if (  $head eq "BuiltInCall" )
-    {
-        # Undo <br/> for BNODE, RAND
-        # <br/>| <a href="#rNIL">NIL</a> )
-        $body =~ s%\<br/\>\| *\<a href="#rNIL"\>NIL\</a\>%\| \<a href="#rNIL"\>NIL\</a\>%g ;
-    }
-
-##     if ( $head eq "RelationalExpression" ||
-##       $head eq "AdditiveExpression" ||
-##       $head eq "MultiplicativeExpression" ||
-##       $head eq "ConditionalOrExpression")
-##     {
-##      $body =~ s%\*\(%<br/>\(% ;
-##     }
-
-    # These failed the outer () test because they have nested () in them
-    if (  $head eq "QueryPattern" ||
-          $head eq "OrderCondition" )
-    {
-        # Remove outer ()
-        $body =~ s/^\((.*)\)$/$1/ ;     
-    }
-
-    if (  $head eq "Query" )
-    {
-        $body =~ s! \(!<br/>\(! ;
-        $body =~ s!\) !\)<br/>! ;
-    }
-
-    if (  $head =~ m/(Select|Construct|Describe|Ask)Query/ )
-    {
-        # Put a line break before the DatasetClause
-        # <a href="#rDatasetClause">DatasetClause</a>
-        $c = '<a href="#rDatasetClause">DatasetClause</a>' ;
-        $c = quotemeta $c ;
-        # Expects the dataset clause to be unbracketted
-        $body =~ s!(\(\s*$c)!<br/>$1! ;
-    }
-
-    if ( $head eq "OrderCondition" )
-    {
-        $body =~ s!\)\s*\|\s*\(!\)<br/>\| \(! ;
-        $body = "  ".$body ;
-    }
-
-    #Rules where an outer () is unnecessary.
-    if ( $head eq "GroupCondition" ||
-         $head eq "LimitOffsetClauses" ||
-         $head eq "GraphOrDefault" ||
-         $head eq "ArgList" ||
-         $head eq "ExpressionList" ||
-         $head eq "PathPrimary" ||
-         $head eq "PathMod" ||
-         $head eq "PathPrimary" ||
-         $head eq "PathNegatedPropertySet" || 
-         $head eq "PathOneInPropertySet")
-    {
-        $body =~ s/^\(\s*(.*)\s*\)$/$1/ ;       
-    }
+##     # Specials
+##     # Split long bodies
+##     if ( $ruleName eq "UnaryExpression" ||
+##          $ruleName eq "BuiltInCall" )
+    ##     {
+    
     return $body ;
 }

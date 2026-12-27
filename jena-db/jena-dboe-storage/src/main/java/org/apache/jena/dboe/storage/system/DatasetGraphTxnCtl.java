@@ -58,7 +58,7 @@ public class DatasetGraphTxnCtl extends DatasetGraphWrapper implements Transacti
      * Use {@link #beginMultiMode}/{@link #endMultiMode} (normal
      * operation), {@link #beingSingleMode}/{@link #endSingleMode} (exclusive mode)
      **/
-    private ReadWriteLock exclusivitylock = new ReentrantReadWriteLock();
+    private ReadWriteLock exclusivityLock = new ReentrantReadWriteLock();
 
     /**
      * Lock to guarantee only readers are present. Writers and promote transaction
@@ -80,6 +80,23 @@ public class DatasetGraphTxnCtl extends DatasetGraphWrapper implements Transacti
         super(dsg, context);
     }
 
+    private String label(String msg) {
+        // Optional labelling
+        return msg;
+    }
+
+    // DatasetGraphWrapper.begin() goes straight to the wrapped dataset, which would skip admission control.
+    @Override
+    public void begin() {
+        begin(TxnType.READ_PROMOTE);
+    }
+
+    @Override
+    public void begin(ReadWrite readWrite) {
+        Objects.nonNull(readWrite);
+        begin(TxnType.convert(readWrite));
+    }
+
     @Override
     public void begin(TxnType txnType) {
         Objects.nonNull(txnType);
@@ -88,28 +105,15 @@ public class DatasetGraphTxnCtl extends DatasetGraphWrapper implements Transacti
         super.begin(txnType);
     }
 
-    final
-    protected void checkNotActive() {
-        if ( isInTransaction() )
-            throw new TransactionException(label("Currently in an active transaction"));
-    }
-
-    private String label(String msg) {
-        // Optional labelling
-        return msg;
-    }
-
-    final
-    protected void checkActive() {
+    protected final void checkActive() {
         // Check no transaction on this thread.
-        if ( ! isInTransaction() )
+        if ( !isInTransaction() )
             throw new TransactionException(label("Not in an active transaction"));
     }
 
-    @Override
-    public void begin(ReadWrite readWrite) {
-        Objects.nonNull(readWrite);
-        begin(TxnType.convert(readWrite));
+    protected final void checkNotActive() {
+        if ( isInTransaction() )
+            throw new TransactionException(label("Currently in an active transaction"));
     }
 
     /*
@@ -137,6 +141,7 @@ public class DatasetGraphTxnCtl extends DatasetGraphWrapper implements Transacti
                 break;
             }
         }
+        notifyEnterTransaction(txnType, canBlockWriters);
     }
 
     private void exitTransaction(TxnType txnType) {
@@ -151,7 +156,14 @@ public class DatasetGraphTxnCtl extends DatasetGraphWrapper implements Transacti
             }
         }
         finishNonExclusiveMode();
+        notifyExitTransaction();
     }
+
+    // Called BEFORE the transaction starts on the current thread
+    protected void notifyEnterTransaction(TxnType txnType, boolean canBlock) {}
+
+    // Called AFTER the transaction finishes on the current thread
+    protected void notifyExitTransaction() {}
 
     @Override
     public void commit() {
@@ -178,7 +190,7 @@ public class DatasetGraphTxnCtl extends DatasetGraphWrapper implements Transacti
     }
 
     /**
-     * Block until no writers or promote transactions present are present.
+     * Block until no writers or promote transactions are present.
      */
     @Override
     public void startReadOnlyDatabase()  {
@@ -257,19 +269,19 @@ public class DatasetGraphTxnCtl extends DatasetGraphWrapper implements Transacti
 
     @Override
     public void startNonExclusiveMode() {
-        boolean b = beginMultiMode(exclusivitylock, true);
+        boolean b = beginMultiMode(exclusivityLock, true);
         if ( !b )
             throw new TransactionException("Can't start transaction at the moment.");
     }
 
     @Override
     public boolean tryNonExclusiveMode(boolean canBlock) {
-        return beginMultiMode(exclusivitylock, canBlock);
+        return beginMultiMode(exclusivityLock, canBlock);
     }
 
     @Override
     public void finishNonExclusiveMode() {
-        endMultiMode(exclusivitylock);
+        endMultiMode(exclusivityLock);
     }
 
     /**
@@ -295,10 +307,10 @@ public class DatasetGraphTxnCtl extends DatasetGraphWrapper implements Transacti
      */
     private boolean startExclusiveMode(boolean canBlock) {
         if ( canBlock ) {
-            exclusivitylock.writeLock().lock();
+            exclusivityLock.writeLock().lock();
             return true;
         }
-        return exclusivitylock.writeLock().tryLock();
+        return exclusivityLock.writeLock().tryLock();
     }
 
     /**
@@ -336,7 +348,7 @@ public class DatasetGraphTxnCtl extends DatasetGraphWrapper implements Transacti
      */
     @Override
     public void finishExclusiveMode() {
-        exclusivitylock.writeLock().unlock();
+        exclusivityLock.writeLock().unlock();
     }
 
     // Lock abstraction.

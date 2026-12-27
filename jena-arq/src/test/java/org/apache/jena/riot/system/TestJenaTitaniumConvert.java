@@ -25,18 +25,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Collection;
+import java.util.Map;
+
 import org.apache.jena.riot.system.jsonld.JenaToTitanium;
 import org.apache.jena.riot.system.jsonld.TitaniumJsonLdOptions;
 import org.apache.jena.riot.system.jsonld.TitaniumToJena;
 
 import org.junit.jupiter.api.Test;
 
-import com.apicatalog.jsonld.JsonLdError;
-import com.apicatalog.jsonld.JsonLdOptions;
-import com.apicatalog.jsonld.document.JsonDocument;
-import jakarta.json.JsonArray;
-import jakarta.json.JsonObject;
-import jakarta.json.JsonValue;
+import com.apicatalog.jsonld.JsonLdException;
+import com.apicatalog.jsonld.Options;
 import org.apache.jena.atlas.lib.StrUtils;
 import org.apache.jena.datatypes.xsd.XSDDatatype;
 import org.apache.jena.query.DatasetFactory;
@@ -47,17 +46,30 @@ import org.apache.jena.sparql.util.IsoMatcher;
 
 public class TestJenaTitaniumConvert {
 
-    private JsonObject findInArray(JsonArray array, String key, String value) {
+    /*
+     * Titanium 2.x represents JSON as plain Map/Collection/String/Number/Boolean,
+     * so the JSON-LD produced by JenaToTitanium is a Collection of Maps.
+     */
+
+    private Map<?, ?> findInArray(Collection<?> array, String key, String value) {
         return array.stream()
-                .filter(jsonValue -> jsonValue.getValueType() == JsonValue.ValueType.OBJECT
-                                     && jsonValue.asJsonObject().containsKey(key)
-                                     && jsonValue.asJsonObject().getString(key).equals(value))
-                .map(JsonValue::asJsonObject).findFirst().orElse(null);
+                .filter(jsonValue -> jsonValue instanceof Map)
+                .map(jsonValue -> (Map<?, ?>)jsonValue)
+                .filter(jsonObject -> value.equals(jsonObject.get(key)))
+                .findFirst().orElse(null);
+    }
+
+    private static Collection<?> getArray(Map<?, ?> jsonObject, String key) {
+        return (Collection<?>)jsonObject.get(key);
+    }
+
+    private static Map<?, ?> first(Collection<?> array) {
+        return (Map<?, ?>)array.iterator().next();
     }
 
     @Test
-    public void test_convert_titanium() throws JsonLdError {
-        JsonLdOptions options = TitaniumJsonLdOptions.get(null, Context.emptyContext());
+    public void test_convert_titanium() throws JsonLdException {
+        Options options = TitaniumJsonLdOptions.get(null, Context.emptyContext());
         ParserProfile profile = RiotLib.createParserProfile(RiotLib.factoryRDF(), ErrorHandlerFactory.errorHandlerStd, false);
 
         String dsStr = StrUtils.strjoinNL
@@ -77,46 +89,45 @@ public class TestJenaTitaniumConvert {
                 );
         DatasetGraph dsg1 = SSE.parseDatasetGraph(dsStr);
 
-        JsonArray jsonld = JenaToTitanium.convert(dsg1, options);
+        Collection<?> jsonld = JenaToTitanium.convert(dsg1, options);
 
         // Should contain s, g1, g2, x
         assertEquals(4, jsonld.size());
 
         // Checking s
-        JsonObject s = findInArray(jsonld, "@id", "http://example/s");
+        Map<?, ?> s = findInArray(jsonld, "@id", "http://example/s");
         // Contains @id and p
         assertEquals(2, s.size());
-        assertEquals("http://example/s", s.getString("@id"));
+        assertEquals("http://example/s", s.get("@id"));
         assertTrue(s.containsKey("http://example/p"));
 
         // s -> http://example/p
-        JsonArray sp = s.getJsonArray("http://example/p");
+        Collection<?> sp = getArray(s, "http://example/p");
         assertNotNull(sp);
 
-        JsonObject dateValue = findInArray(sp, "@value", "2021-08-10");
+        Map<?, ?> dateValue = findInArray(sp, "@value", "2021-08-10");
         assertEquals(2, dateValue.size());
-        assertEquals(XSDDatatype.XSDdate.getURI(), dateValue.getString("@type"));
+        assertEquals(XSDDatatype.XSDdate.getURI(), dateValue.get("@type"));
 
         // Checking g1
-        JsonObject g1 = findInArray(jsonld, "@id", "http://example/g1");
+        Map<?, ?> g1 = findInArray(jsonld, "@id", "http://example/g1");
         assertTrue(g1.containsKey("@graph"));
 
         // Checking g2
-        JsonObject g2 = findInArray(jsonld, "@id", "http://example/g2");
+        Map<?, ?> g2 = findInArray(jsonld, "@id", "http://example/g2");
         assertTrue(g2.containsKey("@graph"));
 
         // g2 -> @graph -> http://example/p
-        JsonArray g2p = g2.getJsonArray("@graph").getJsonObject(0).getJsonArray("http://example/p");
+        Collection<?> g2p = getArray(first(getArray(g2, "@graph")), "http://example/p");
         assertEquals(2, g2p.size());
 
-        JsonObject stringLangValue = findInArray(g2p, "@value", "abc");
-        assertEquals("en", stringLangValue.getString("@language"));
+        Map<?, ?> stringLangValue = findInArray(g2p, "@value", "abc");
+        assertEquals("en", stringLangValue.get("@language"));
 
         // Converting back to Jena and checking that the result is isomorphic with the initial one
-        JsonDocument document = JsonDocument.of(jsonld);
         DatasetGraph dsg2      = DatasetFactory.create().asDatasetGraph();
         StreamRDF output = StreamRDFLib.dataset(dsg2);
-        TitaniumToJena.convert(document, options, output, profile);
+        TitaniumToJena.convert(jsonld, options, output, profile);
         assertTrue(IsoMatcher.isomorphic(dsg1, dsg2), "Datasets should be isomorphic");
     }
 }

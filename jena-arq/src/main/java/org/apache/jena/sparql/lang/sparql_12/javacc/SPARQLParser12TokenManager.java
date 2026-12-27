@@ -2576,23 +2576,23 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 41:
                   if (curChar == 35)
-                     { jjCheckNAddStates(37, 42); }
+                     { jjCheckNAddStates(37, 39); }
                   break;
                case 42:
                   if ((0xffffffffffffdbffL & l) != 0L)
-                     { jjCheckNAddStates(37, 42); }
+                     { jjCheckNAddStates(37, 39); }
                   break;
                case 43:
                   if ((0x2400L & l) != 0L)
-                     { jjCheckNAddStates(43, 45); }
+                     { jjCheckNAddStates(40, 42); }
                   break;
                case 44:
                   if ((0x100003600L & l) != 0L)
-                     { jjCheckNAddStates(43, 45); }
+                     { jjCheckNAddStates(40, 42); }
                   break;
                case 49:
                   if (curChar == 10)
-                     { jjCheckNAddStates(43, 45); }
+                     { jjCheckNAddStates(40, 42); }
                   break;
                case 50:
                   if (curChar == 13)
@@ -2714,7 +2714,7 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 92:
                   if (curChar == 39)
-                     { jjCheckNAddStates(46, 49); }
+                     { jjCheckNAddStates(43, 46); }
                   break;
                case 93:
                case 96:
@@ -2723,15 +2723,15 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 94:
                   if ((0xffffff7fffffffffL & l) != 0L)
-                     { jjCheckNAddStates(46, 49); }
+                     { jjCheckNAddStates(43, 46); }
                   break;
                case 95:
                   if (curChar == 39)
-                     { jjAddStates(50, 51); }
+                     { jjAddStates(47, 48); }
                   break;
                case 98:
                   if ((0x8400000000L & l) != 0L)
-                     { jjCheckNAddStates(46, 49); }
+                     { jjCheckNAddStates(43, 46); }
                   break;
                case 100:
                   if ((0x3ff000000000000L & l) != 0L)
@@ -2764,7 +2764,7 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 107:
                   if ((0x3ff000000000000L & l) != 0L)
-                     { jjCheckNAddStates(46, 49); }
+                     { jjCheckNAddStates(43, 46); }
                   break;
                case 109:
                   if ((0x3ff000000000000L & l) != 0L)
@@ -2792,7 +2792,7 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 116:
                   if (curChar == 34)
-                     { jjCheckNAddStates(52, 55); }
+                     { jjCheckNAddStates(49, 52); }
                   break;
                case 117:
                case 120:
@@ -2801,15 +2801,15 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 118:
                   if ((0xfffffffbffffffffL & l) != 0L)
-                     { jjCheckNAddStates(52, 55); }
+                     { jjCheckNAddStates(49, 52); }
                   break;
                case 119:
                   if (curChar == 34)
-                     { jjAddStates(56, 57); }
+                     { jjAddStates(53, 54); }
                   break;
                case 122:
                   if ((0x8400000000L & l) != 0L)
-                     { jjCheckNAddStates(52, 55); }
+                     { jjCheckNAddStates(49, 52); }
                   break;
                case 124:
                   if ((0x3ff000000000000L & l) != 0L)
@@ -2842,7 +2842,7 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 131:
                   if ((0x3ff000000000000L & l) != 0L)
-                     { jjCheckNAddStates(52, 55); }
+                     { jjCheckNAddStates(49, 52); }
                   break;
                case 133:
                   if ((0x3ff000000000000L & l) != 0L)
@@ -2874,11 +2874,11 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 141:
                   if (curChar == 35)
-                     { jjCheckNAddStates(58, 63); }
+                     { jjCheckNAddStates(55, 57); }
                   break;
                case 142:
                   if ((0xffffffffffffdbffL & l) != 0L)
-                     { jjCheckNAddStates(58, 63); }
+                     { jjCheckNAddStates(55, 57); }
                   break;
                case 143:
                   if ((0x2400L & l) != 0L)
@@ -2902,23 +2902,23 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 149:
                   if (curChar == 35)
-                     { jjCheckNAddStates(64, 69); }
+                     { jjCheckNAddStates(58, 60); }
                   break;
                case 150:
                   if ((0xffffffffffffdbffL & l) != 0L)
-                     { jjCheckNAddStates(64, 69); }
+                     { jjCheckNAddStates(58, 60); }
                   break;
                case 151:
                   if ((0x2400L & l) != 0L)
-                     { jjCheckNAddStates(70, 72); }
+                     { jjCheckNAddStates(61, 63); }
                   break;
                case 152:
                   if ((0x100003600L & l) != 0L)
-                     { jjCheckNAddStates(70, 72); }
+                     { jjCheckNAddStates(61, 63); }
                   break;
                case 154:
                   if (curChar == 10)
-                     { jjCheckNAddStates(70, 72); }
+                     { jjCheckNAddStates(61, 63); }
                   break;
                case 155:
                   if (curChar == 13)
@@ -2926,7 +2926,7 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 157:
                   if ((0x3ff600000000000L & l) != 0L)
-                     { jjAddStates(73, 74); }
+                     { jjAddStates(64, 65); }
                   break;
                case 158:
                   if ((0x3ff200000000000L & l) != 0L)
@@ -2938,7 +2938,7 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 160:
                   if ((0x3ff600000000000L & l) != 0L)
-                     { jjAddStates(75, 76); }
+                     { jjAddStates(66, 67); }
                   break;
                case 161:
                   if ((0x3ff200000000000L & l) != 0L)
@@ -2953,11 +2953,11 @@ private int jjMoveNfa_0(int startState, int curPos)
                      break;
                   if (kind > 11)
                      kind = 11;
-                  { jjCheckNAddStates(77, 80); }
+                  { jjCheckNAddStates(68, 71); }
                   break;
                case 164:
                   if ((0x7ff600000000000L & l) != 0L)
-                     { jjCheckNAddStates(77, 80); }
+                     { jjCheckNAddStates(68, 71); }
                   break;
                case 165:
                   if ((0x7ff200000000000L & l) != 0L && kind > 11)
@@ -2965,11 +2965,11 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 167:
                   if ((0xa800fffa00000000L & l) != 0L)
-                     { jjCheckNAddStates(77, 80); }
+                     { jjCheckNAddStates(68, 71); }
                   break;
                case 168:
                   if (curChar == 37)
-                     { jjAddStates(81, 82); }
+                     { jjAddStates(72, 73); }
                   break;
                case 169:
                   if ((0x3ff000000000000L & l) != 0L)
@@ -2977,7 +2977,7 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 170:
                   if ((0x3ff000000000000L & l) != 0L)
-                     { jjCheckNAddStates(77, 80); }
+                     { jjCheckNAddStates(68, 71); }
                   break;
                case 171:
                   if ((0x3ff000000000000L & l) != 0L)
@@ -2996,7 +2996,7 @@ private int jjMoveNfa_0(int startState, int curPos)
                      break;
                   if (kind > 11)
                      kind = 11;
-                  { jjCheckNAddStates(77, 80); }
+                  { jjCheckNAddStates(68, 71); }
                   break;
                case 176:
                   if (curChar == 37)
@@ -3011,7 +3011,7 @@ private int jjMoveNfa_0(int startState, int curPos)
                      break;
                   if (kind > 11)
                      kind = 11;
-                  { jjCheckNAddStates(77, 80); }
+                  { jjCheckNAddStates(68, 71); }
                   break;
                case 179:
                   if (curChar != 58)
@@ -3022,23 +3022,23 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 182:
                   if (curChar == 35)
-                     { jjCheckNAddStates(83, 88); }
+                     { jjCheckNAddStates(74, 76); }
                   break;
                case 183:
                   if ((0xffffffffffffdbffL & l) != 0L)
-                     { jjCheckNAddStates(83, 88); }
+                     { jjCheckNAddStates(74, 76); }
                   break;
                case 184:
                   if ((0x2400L & l) != 0L)
-                     { jjCheckNAddStates(89, 91); }
+                     { jjCheckNAddStates(77, 79); }
                   break;
                case 185:
                   if ((0x100003600L & l) != 0L)
-                     { jjCheckNAddStates(89, 91); }
+                     { jjCheckNAddStates(77, 79); }
                   break;
                case 190:
                   if (curChar == 10)
-                     { jjCheckNAddStates(89, 91); }
+                     { jjCheckNAddStates(77, 79); }
                   break;
                case 191:
                   if (curChar == 13)
@@ -3046,23 +3046,23 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 197:
                   if (curChar == 35)
-                     { jjCheckNAddStates(92, 97); }
+                     { jjCheckNAddStates(80, 82); }
                   break;
                case 198:
                   if ((0xffffffffffffdbffL & l) != 0L)
-                     { jjCheckNAddStates(92, 97); }
+                     { jjCheckNAddStates(80, 82); }
                   break;
                case 199:
                   if ((0x2400L & l) != 0L)
-                     { jjCheckNAddStates(98, 100); }
+                     { jjCheckNAddStates(83, 85); }
                   break;
                case 200:
                   if ((0x100003600L & l) != 0L)
-                     { jjCheckNAddStates(98, 100); }
+                     { jjCheckNAddStates(83, 85); }
                   break;
                case 206:
                   if (curChar == 10)
-                     { jjCheckNAddStates(98, 100); }
+                     { jjCheckNAddStates(83, 85); }
                   break;
                case 207:
                   if (curChar == 13)
@@ -3099,7 +3099,7 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 217:
                   if ((0x3ff000000000000L & l) != 0L)
-                     { jjCheckNAddStates(101, 103); }
+                     { jjCheckNAddStates(86, 88); }
                   break;
                case 218:
                   if (curChar == 46)
@@ -3156,7 +3156,7 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 230:
                   if ((0x3ff000000000000L & l) != 0L)
-                     { jjCheckNAddStates(104, 106); }
+                     { jjCheckNAddStates(89, 91); }
                   break;
                case 231:
                   if (curChar == 46)
@@ -3213,7 +3213,7 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 243:
                   if ((0x3ff000000000000L & l) != 0L)
-                     { jjCheckNAddStates(107, 109); }
+                     { jjCheckNAddStates(92, 94); }
                   break;
                case 244:
                   if (curChar == 46)
@@ -3255,15 +3255,15 @@ private int jjMoveNfa_0(int startState, int curPos)
             {
                case 0:
                   if ((0x7fffffe07fffffeL & l) != 0L)
-                     { jjCheckNAddStates(110, 115); }
+                     { jjCheckNAddStates(95, 100); }
                   else if (curChar == 91)
-                     { jjCheckNAddStates(70, 72); }
+                     { jjAddStates(61, 63); }
                   else if (curChar == 64)
                      { jjCheckNAdd(34); }
                   else if (curChar == 95)
                      jjstateSet[jjnewStateCnt++] = 22;
                   if ((0x1000000010L & l) != 0L)
-                     { jjAddStates(116, 117); }
+                     { jjAddStates(101, 102); }
                   else if ((0x20000000200L & l) != 0L)
                      jjstateSet[jjnewStateCnt++] = 54;
                   break;
@@ -3278,7 +3278,7 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 8:
                   if (curChar == 92)
-                     { jjAddStates(118, 119); }
+                     { jjAddStates(103, 104); }
                   break;
                case 9:
                   if (curChar == 85)
@@ -3373,7 +3373,7 @@ private int jjMoveNfa_0(int startState, int curPos)
                      break;
                   if (kind > 15)
                      kind = 15;
-                  { jjCheckNAddStates(120, 122); }
+                  { jjCheckNAddStates(105, 107); }
                   break;
                case 36:
                   if ((0x7fffffe07fffffeL & l) == 0L)
@@ -3391,10 +3391,10 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 40:
                   if ((0x10000000100000L & l) != 0L)
-                     { jjCheckNAddStates(43, 45); }
+                     { jjAddStates(40, 42); }
                   break;
                case 42:
-                  { jjCheckNAddStates(37, 42); }
+                  { jjAddStates(37, 39); }
                   break;
                case 45:
                   if ((0x200000002L & l) != 0L && kind > 130)
@@ -3438,7 +3438,7 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 59:
                   if (curChar == 92)
-                     { jjAddStates(123, 125); }
+                     { jjAddStates(108, 110); }
                   break;
                case 60:
                   if ((0x14404410000000L & l) != 0L)
@@ -3499,7 +3499,7 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 77:
                   if (curChar == 92)
-                     { jjAddStates(126, 128); }
+                     { jjAddStates(111, 113); }
                   break;
                case 78:
                   if ((0x14404410000000L & l) != 0L)
@@ -3556,15 +3556,15 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 94:
                   if ((0xffffffffefffffffL & l) != 0L)
-                     { jjCheckNAddStates(46, 49); }
+                     { jjCheckNAddStates(43, 46); }
                   break;
                case 97:
                   if (curChar == 92)
-                     { jjAddStates(129, 131); }
+                     { jjAddStates(114, 116); }
                   break;
                case 98:
                   if ((0x14404410000000L & l) != 0L)
-                     { jjCheckNAddStates(46, 49); }
+                     { jjCheckNAddStates(43, 46); }
                   break;
                case 99:
                   if (curChar == 85)
@@ -3601,7 +3601,7 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 107:
                   if ((0x7e0000007eL & l) != 0L)
-                     { jjCheckNAddStates(46, 49); }
+                     { jjCheckNAddStates(43, 46); }
                   break;
                case 108:
                   if (curChar == 117)
@@ -3617,15 +3617,15 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 118:
                   if ((0xffffffffefffffffL & l) != 0L)
-                     { jjCheckNAddStates(52, 55); }
+                     { jjCheckNAddStates(49, 52); }
                   break;
                case 121:
                   if (curChar == 92)
-                     { jjAddStates(132, 134); }
+                     { jjAddStates(117, 119); }
                   break;
                case 122:
                   if ((0x14404410000000L & l) != 0L)
-                     { jjCheckNAddStates(52, 55); }
+                     { jjCheckNAddStates(49, 52); }
                   break;
                case 123:
                   if (curChar == 85)
@@ -3662,7 +3662,7 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 131:
                   if ((0x7e0000007eL & l) != 0L)
-                     { jjCheckNAddStates(52, 55); }
+                     { jjCheckNAddStates(49, 52); }
                   break;
                case 132:
                   if (curChar == 117)
@@ -3677,14 +3677,14 @@ private int jjMoveNfa_0(int startState, int curPos)
                      jjstateSet[jjnewStateCnt++] = 135;
                   break;
                case 142:
-                  { jjAddStates(58, 63); }
+                  { jjAddStates(55, 57); }
                   break;
                case 148:
                   if (curChar == 91)
-                     { jjCheckNAddStates(70, 72); }
+                     { jjAddStates(61, 63); }
                   break;
                case 150:
-                  { jjCheckNAddStates(64, 69); }
+                  { jjAddStates(58, 60); }
                   break;
                case 153:
                   if (curChar == 93 && kind > 176)
@@ -3692,7 +3692,7 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 156:
                   if ((0x7fffffe07fffffeL & l) != 0L)
-                     { jjCheckNAddStates(110, 115); }
+                     { jjCheckNAddStates(95, 100); }
                   break;
                case 157:
                   if ((0x7fffffe87fffffeL & l) != 0L)
@@ -3715,11 +3715,11 @@ private int jjMoveNfa_0(int startState, int curPos)
                      break;
                   if (kind > 11)
                      kind = 11;
-                  { jjCheckNAddStates(77, 80); }
+                  { jjCheckNAddStates(68, 71); }
                   break;
                case 164:
                   if ((0x7fffffe87fffffeL & l) != 0L)
-                     { jjCheckNAddStates(77, 80); }
+                     { jjCheckNAddStates(68, 71); }
                   break;
                case 165:
                   if ((0x7fffffe87fffffeL & l) != 0L && kind > 11)
@@ -3727,11 +3727,11 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 166:
                   if (curChar == 92)
-                     { jjAddStates(135, 136); }
+                     { jjAddStates(120, 121); }
                   break;
                case 167:
                   if ((0x4000000080000001L & l) != 0L)
-                     { jjCheckNAddStates(77, 80); }
+                     { jjCheckNAddStates(68, 71); }
                   break;
                case 169:
                   if ((0x7e0000007eL & l) != 0L)
@@ -3739,7 +3739,7 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 170:
                   if ((0x7e0000007eL & l) != 0L)
-                     { jjCheckNAddStates(77, 80); }
+                     { jjCheckNAddStates(68, 71); }
                   break;
                case 171:
                   if ((0x7e0000007eL & l) != 0L)
@@ -3762,7 +3762,7 @@ private int jjMoveNfa_0(int startState, int curPos)
                      break;
                   if (kind > 11)
                      kind = 11;
-                  { jjCheckNAddStates(77, 80); }
+                  { jjCheckNAddStates(68, 71); }
                   break;
                case 177:
                   if ((0x7e0000007eL & l) != 0L)
@@ -3773,18 +3773,18 @@ private int jjMoveNfa_0(int startState, int curPos)
                      break;
                   if (kind > 11)
                      kind = 11;
-                  { jjCheckNAddStates(77, 80); }
+                  { jjCheckNAddStates(68, 71); }
                   break;
                case 180:
                   if ((0x1000000010L & l) != 0L)
-                     { jjAddStates(116, 117); }
+                     { jjAddStates(101, 102); }
                   break;
                case 181:
                   if ((0x2000000020L & l) != 0L)
-                     { jjCheckNAddStates(89, 91); }
+                     { jjAddStates(77, 79); }
                   break;
                case 183:
-                  { jjCheckNAddStates(83, 88); }
+                  { jjAddStates(74, 76); }
                   break;
                case 186:
                   if ((0x200000002L & l) != 0L && kind > 131)
@@ -3820,10 +3820,10 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 196:
                   if ((0x2000000020L & l) != 0L)
-                     { jjCheckNAddStates(98, 100); }
+                     { jjAddStates(83, 85); }
                   break;
                case 198:
-                  { jjCheckNAddStates(92, 97); }
+                  { jjAddStates(80, 82); }
                   break;
                case 201:
                   if ((0x2000000020L & l) != 0L && kind > 132)
@@ -3863,15 +3863,15 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 220:
                   if ((0x2000000020L & l) != 0L)
-                     { jjAddStates(137, 138); }
+                     { jjAddStates(122, 123); }
                   break;
                case 233:
                   if ((0x2000000020L & l) != 0L)
-                     { jjAddStates(139, 140); }
+                     { jjAddStates(124, 125); }
                   break;
                case 246:
                   if ((0x2000000020L & l) != 0L)
-                     { jjAddStates(141, 142); }
+                     { jjAddStates(126, 127); }
                   break;
                default : break;
             }
@@ -3890,7 +3890,7 @@ private int jjMoveNfa_0(int startState, int curPos)
             {
                case 0:
                   if (jjCanMove_1(hiByte, i1, i2, l1, l2))
-                     { jjCheckNAddStates(110, 115); }
+                     { jjCheckNAddStates(95, 100); }
                   break;
                case 1:
                   if (!jjCanMove_0(hiByte, i1, i2, l1, l2))
@@ -3948,7 +3948,7 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 42:
                   if (jjCanMove_0(hiByte, i1, i2, l1, l2))
-                     { jjAddStates(37, 42); }
+                     { jjAddStates(37, 39); }
                   break;
                case 57:
                   if (jjCanMove_0(hiByte, i1, i2, l1, l2))
@@ -3960,19 +3960,19 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 94:
                   if (jjCanMove_0(hiByte, i1, i2, l1, l2))
-                     { jjAddStates(46, 49); }
+                     { jjAddStates(43, 46); }
                   break;
                case 118:
                   if (jjCanMove_0(hiByte, i1, i2, l1, l2))
-                     { jjAddStates(52, 55); }
+                     { jjAddStates(49, 52); }
                   break;
                case 142:
                   if (jjCanMove_0(hiByte, i1, i2, l1, l2))
-                     { jjAddStates(58, 63); }
+                     { jjAddStates(55, 57); }
                   break;
                case 150:
                   if (jjCanMove_0(hiByte, i1, i2, l1, l2))
-                     { jjAddStates(64, 69); }
+                     { jjAddStates(58, 60); }
                   break;
                case 157:
                   if (jjCanMove_2(hiByte, i1, i2, l1, l2))
@@ -3995,11 +3995,11 @@ private int jjMoveNfa_0(int startState, int curPos)
                      break;
                   if (kind > 11)
                      kind = 11;
-                  { jjCheckNAddStates(77, 80); }
+                  { jjCheckNAddStates(68, 71); }
                   break;
                case 164:
                   if (jjCanMove_2(hiByte, i1, i2, l1, l2))
-                     { jjCheckNAddStates(77, 80); }
+                     { jjCheckNAddStates(68, 71); }
                   break;
                case 165:
                   if (jjCanMove_2(hiByte, i1, i2, l1, l2) && kind > 11)
@@ -4007,11 +4007,11 @@ private int jjMoveNfa_0(int startState, int curPos)
                   break;
                case 183:
                   if (jjCanMove_0(hiByte, i1, i2, l1, l2))
-                     { jjAddStates(83, 88); }
+                     { jjAddStates(74, 76); }
                   break;
                case 198:
                   if (jjCanMove_0(hiByte, i1, i2, l1, l2))
-                     { jjAddStates(92, 97); }
+                     { jjAddStates(80, 82); }
                   break;
                default : if (i1 == 0 || l1 == 0 || i2 == 0 ||  l2 == 0) break; else break;
             }
@@ -4095,13 +4095,12 @@ protected Token jjFillToken()
 static final int[] jjnextStates = {
    213, 214, 215, 217, 218, 220, 239, 240, 241, 243, 249, 226, 227, 228, 230, 236, 
    163, 174, 176, 141, 144, 145, 6, 7, 8, 1, 2, 4, 75, 76, 77, 57, 
-   58, 59, 35, 36, 39, 41, 42, 43, 50, 44, 48, 41, 44, 48, 93, 94, 
-   95, 97, 96, 113, 117, 118, 119, 121, 120, 137, 141, 142, 143, 147, 144, 145, 
-   149, 150, 151, 155, 152, 153, 149, 152, 153, 157, 158, 160, 161, 164, 165, 166, 
-   168, 169, 171, 182, 183, 184, 191, 185, 189, 182, 185, 189, 197, 198, 199, 207, 
-   200, 205, 197, 200, 205, 217, 218, 220, 230, 231, 233, 243, 244, 246, 157, 158, 
-   159, 160, 161, 162, 195, 211, 9, 18, 34, 35, 39, 60, 61, 70, 78, 79, 
-   88, 98, 99, 108, 122, 123, 132, 167, 173, 221, 222, 234, 235, 247, 248, 
+   58, 59, 35, 36, 39, 42, 43, 50, 41, 44, 48, 93, 94, 95, 97, 96, 
+   113, 117, 118, 119, 121, 120, 137, 142, 143, 147, 150, 151, 155, 149, 152, 153, 
+   157, 158, 160, 161, 164, 165, 166, 168, 169, 171, 183, 184, 191, 182, 185, 189, 
+   198, 199, 207, 197, 200, 205, 217, 218, 220, 230, 231, 233, 243, 244, 246, 157, 
+   158, 159, 160, 161, 162, 195, 211, 9, 18, 34, 35, 39, 60, 61, 70, 78, 
+   79, 88, 98, 99, 108, 122, 123, 132, 167, 173, 221, 222, 234, 235, 247, 248, 
 };
 private static final boolean jjCanMove_0(int hiByte, int i1, int i2, long l1, long l2)
 {

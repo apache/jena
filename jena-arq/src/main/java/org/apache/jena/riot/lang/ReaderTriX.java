@@ -36,6 +36,7 @@ import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.jena.atlas.web.ContentType;
 import org.apache.jena.datatypes.RDFDatatype;
 import org.apache.jena.datatypes.xsd.XSDDatatype;
@@ -381,7 +382,7 @@ public class ReaderTriX implements ReaderRIOT {
                     : parser.getElementText();
                 return profile.createTypedLiteral(lex, rdt, line, col);
             }
-            // Triple term done elswwhere
+            // Triple term done elsewhere
 //            case TriX.tagTriple: {
 //                Node s = term(parser, profile);
 //                Node p = term(parser, profile);
@@ -478,8 +479,9 @@ public class ReaderTriX implements ReaderRIOT {
             return null;
 
         String attrPX =  parser.getAttributePrefix(0);
+        // For an attribute with no prefix, Woodstox returns "", other parsers return null.
         String attrNS =  parser.getAttributeNamespace(0);
-        if ( attrNS == null )
+        if ( StringUtils.isBlank(attrNS) )
             attrNS = parser.getName().getNamespaceURI();
         String attrLN = parser.getAttributeLocalName(0);
         if ( ! Objects.equals(nsURI, attrNS) || ! Objects.equals(attrLN, localname) ) {

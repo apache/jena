@@ -533,7 +533,8 @@ final public class LiteralLabel {
 
     /**
      * Two literal labels are the "same value" if they are the same string,
-     * or same language string or same value-by-datatype or .equals (= Same RDF Term)
+     * or same language string or same value-by-datatype or .equals (= Same RDF Term).
+     * Two NaN are "same value" (this is not op:numeric-equals).
      * @param lit1
      * @param lit2
      * @return

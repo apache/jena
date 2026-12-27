@@ -23,6 +23,7 @@ package org.apache.jena.geosparql.implementation.parsers.gml;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
+import org.apache.jena.datatypes.DatatypeFormatException;
 import org.apache.jena.geosparql.implementation.DimensionInfo;
 import org.apache.jena.geosparql.implementation.jts.CoordinateSequenceDimensions;
 import org.apache.jena.geosparql.implementation.jts.CustomCoordinateSequence;
@@ -32,6 +33,8 @@ import org.jdom2.JDOMException;
 import org.junit.After;
 import org.junit.AfterClass;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -304,6 +307,28 @@ public class GMLReaderTest {
 
         //
         //
+        assertEquals(expResult, result);
+    }
+
+    /**
+     * Test of extract method, of class GMLReader, for a gml:Surface whose
+     * gml:PolygonPatch has an interior ring.
+     *
+     * @throws org.jdom2.JDOMException
+     * @throws java.io.IOException
+     */
+    @Test
+    public void testExtractSurfaceHole() throws JDOMException, IOException {
+
+        LinearRing shell = GEOMETRY_FACTORY.createLinearRing(new CustomCoordinateSequence(CoordinateSequenceDimensions.XY, "30 10, 40 40, 20 40, 10 20, 30 10"));
+        LinearRing[] holes = new LinearRing[]{GEOMETRY_FACTORY.createLinearRing(new CustomCoordinateSequence(CoordinateSequenceDimensions.XY, "20 30, 35 35, 30 20, 20 30"))};
+        Geometry geometry = GEOMETRY_FACTORY.createPolygon(shell, holes);
+        GMLReader expResult = new GMLReader(geometry, 2, SRS_URI.OSGB36_CRS);
+
+        String gmlText = "<gml:Surface xmlns:gml=\"http://www.opengis.net/gml/3.2\" srsName=\"http://www.opengis.net/def/crs/EPSG/0/27700\"><gml:patches><gml:PolygonPatch><gml:exterior><gml:LinearRing><gml:posList>30 10 40 40 20 40 10 20 30 10</gml:posList></gml:LinearRing></gml:exterior><gml:interior><gml:LinearRing><gml:posList>20 30 35 35 30 20 20 30</gml:posList></gml:LinearRing></gml:interior></gml:PolygonPatch></gml:patches></gml:Surface>";
+        GMLReader result = GMLReader.extract(gmlText);
+
+        assertEquals(1, ((Polygon) result.getGeometry()).getNumInteriorRing());
         assertEquals(expResult, result);
     }
 
@@ -613,6 +638,43 @@ public class GMLReaderTest {
         //
         //
         assertEquals(expResult, result);
+    }
+
+    @Test
+    public void testEmptyPolygonRetainsThreeDimensionalCrsLayout() throws JDOMException, IOException {
+        String[] gml = {
+            "<gml:Polygon xmlns:gml=\"http://www.opengis.net/gml/3.2\" srsName=\"http://www.opengis.net/def/crs/EPSG/0/4979\" />",
+            "<gml:Surface xmlns:gml=\"http://www.opengis.net/gml/3.2\" srsName=\"http://www.opengis.net/def/crs/EPSG/0/4979\"><gml:patches><gml:PolygonPatch /></gml:patches></gml:Surface>",
+            "<gml:Surface xmlns:gml=\"http://www.opengis.net/gml/3.2\" srsName=\"http://www.opengis.net/def/crs/EPSG/0/4979\"><gml:patches><gml:PolygonPatch /><gml:PolygonPatch /></gml:patches></gml:Surface>"
+        };
+
+        for (String literal : gml) {
+            Geometry geometry = GMLReader.extract(literal).getGeometry();
+            assertEquals(literal, "Polygon", geometry.getGeometryType());
+            assertTrue(literal, geometry.isEmpty());
+            assertEquals(literal, CoordinateSequenceDimensions.XYZ,
+                    DimensionInfo.find(geometry, CoordinateSequenceDimensions.XY).getDimensions());
+        }
+    }
+
+    @Test
+    public void testSurfaceInteriorWithoutExteriorThrowsDatatypeFormatException() {
+        String gml = """
+            <gml:Surface xmlns:gml="http://www.opengis.net/gml/3.2"
+                srsName="http://www.opengis.net/def/crs/EPSG/0/27700">
+                <gml:patches>
+                    <gml:PolygonPatch>
+                        <gml:interior>
+                            <gml:LinearRing>
+                                <gml:posList>20 30 35 35 30 20 20 30</gml:posList>
+                            </gml:LinearRing>
+                        </gml:interior>
+                    </gml:PolygonPatch>
+                </gml:patches>
+            </gml:Surface>
+            """;
+
+        assertThrows(DatatypeFormatException.class, () -> GMLReader.extract(gml));
     }
 
     /**

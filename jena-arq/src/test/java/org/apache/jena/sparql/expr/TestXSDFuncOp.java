@@ -38,6 +38,8 @@ import org.apache.jena.sparql.sse.SSE;
 import org.apache.jena.sparql.util.XSDNumUtils;
 
 public class TestXSDFuncOp {
+    // See also TestXSDFuncOp2, in the sub-package (for package-level access)
+
     private static final double accuracyExact_D = 0.0d;
     private static final float  accuracyExact_F = 0.0f;
     private static final double accuracyClose_D = 0.000001d;
@@ -276,6 +278,14 @@ public class TestXSDFuncOp {
         assertEquals(12.5d, r.getDecimal().doubleValue(), accuracyExact_D, "Wrong result");
     }
 
+    @Test public void testDivideByZeroDecimalWithScale() {
+        NodeValue nv1 = NodeValue.makeDecimal("1.0");
+        for ( String zero : new String[] { "0.0", "0.00", "-0.0" } ) {
+            NodeValue nv2 = NodeValue.makeDecimal(zero);
+            assertThrows(ExprEvalException.class, ()->XSDFuncOp.numDivide(nv1, nv2), "divisor " + zero);
+        }
+    }
+
     private static String divideDecimal(String v1, String v2, String v3) {
         NodeValue nv1 = NodeValue.makeDecimal(v1);
         NodeValue nv2 = NodeValue.makeDecimal(v2);
@@ -283,7 +293,7 @@ public class TestXSDFuncOp {
         NodeValue r = XSDFuncOp.numDivide(nv1, nv2);
         assertTrue(r.isDecimal(), "Not a decimal: " + r);
         // sameAv (value) test : does not test lexical form or datatype.
-        assertTrue(NodeValue.sameValueAs(r, nv3), "Wrong result : expected=" + r + " : got=" + nv3);
+        assertTrue(NodeValue.equalsByValue(r, nv3), "Wrong result : expected=" + r + " : got=" + nv3);
         return r.asNode().getLiteralLexicalForm();
     }
 
@@ -373,7 +383,7 @@ public class TestXSDFuncOp {
         NodeValue r = XSDFuncOp.numSubtract(nv1, nv2);
         assertTrue(r.isDecimal(), "Not a decimal: " + r);
         assertTrue(r instanceof NodeValueDecimal, "Not a NodeValueDecimal: " + r);
-        assertTrue(NodeValue.sameValueAs(NodeValue.makeDecimal(1.5), r), "Wrong result");
+        assertTrue(NodeValue.equalsByValue(NodeValue.makeDecimal(1.5), r), "Wrong result");
     }
 
     @Test public void testMultiplyDoubleDecimal() {
@@ -510,19 +520,120 @@ public class TestXSDFuncOp {
         assertTrue(x != Expr.CMP_EQUAL, "It's CMP_EQUAL");
     }
 
-    @Test
-    public void testCompare23() {
+    @Test public void testCompare23() {
         NodeValue nv1 = NodeValue.makeNode(NodeFactory.createBlankNode());
         NodeValue nv2 = NodeValue.makeString("5");
         assertThrows(ExprNotComparableException.class, ()->NodeValue.compare(nv1, nv2));
+    }
+
+
+    // NaN cases for operators.
+    // NaN are the "same value" (same:lexicial form, same datatype)
+    // and even same term when both double or both float.
+    // But for operators any operation is false.
+
+    @Test public void testOperatorEqualsNaN_01() {
+        testEval("'NaN'^^xsd:double = 'NaN'^^xsd:double", NodeValue.FALSE);
+    }
+
+    @Test public void testOperatorEqualsNaN_02() {
+        testEval("'NaN'^^xsd:double = 'NaN'^^xsd:float", NodeValue.FALSE);
+    }
+
+    @Test public void testOperatorEqualsNaN_03() {
+        testEval("1.0e0 = 'NaN'^^xsd:float", NodeValue.FALSE);
+    }
+
+    @Test public void testOperatorEqualsNaN_04() {
+        testEval("'NaN'^^xsd:float = 1.0e0", NodeValue.FALSE);
+    }
+
+    @Test public void testOperatorNotEqualsNaN_01() {
+        testEval("'NaN'^^xsd:double != 'NaN'^^xsd:double", NodeValue.TRUE);
+    }
+
+    @Test public void testOperatorNotEqualsNaN_02() {
+        testEval("'NaN'^^xsd:float != 'NaN'^^xsd:double", NodeValue.TRUE);
+    }
+
+    @Test public void testOperatorNotEqualsNaN_03() {
+        testEval("'1'^^xsd:float != 'NaN'^^xsd:float", NodeValue.TRUE);
+    }
+
+    @Test public void testOperatorNotEqualsNaN_04() {
+        testEval("'NaN'^^xsd:float != '1'^^xsd:float", NodeValue.TRUE);
+    }
+
+    @Test public void testOperatorCompareNaN_01() {
+        testEval("'NaN'^^xsd:double < '1'^^xsd:double", NodeValue.FALSE);
+    }
+
+    @Test public void testOperatorCompareNaN_02() {
+        testEval("'1'^^xsd:double > 'NaN'^^xsd:double", NodeValue.FALSE);
+    }
+
+    @Test public void testOperatorCompareNaN_03() {
+        testEval("'NaN'^^xsd:double > '1'^^xsd:double", NodeValue.FALSE);
+    }
+
+    @Test public void testOperatorCompareNaN_04() {
+        testEval("'1'^^xsd:double < 'NaN'^^xsd:double", NodeValue.FALSE);
+    }
+
+    @Test public void testOperatorCompareNaN_06() {
+        testEval("'NaN'^^xsd:double <= '1'^^xsd:double", NodeValue.FALSE);
+    }
+
+    @Test public void testOperatorCompareNaN_07() {
+        testEval("'NaN'^^xsd:double > '1'^^xsd:double", NodeValue.FALSE);
+    }
+
+    @Test public void testOperatorCompareNaN_08() {
+        testEval("'NaN'^^xsd:double >= '1'^^xsd:double", NodeValue.FALSE);
+    }
+
+    // Not the same kind of node.
+
+    @Test public void testDifferentKind_01() {
+        testEval("BNODE() = 'A'^^xsd:string", NodeValue.FALSE);
+    }
+
+    @Test public void testDifferentKind_02() {
+        testEvalNotComparable("BNODE() > 'A'^^xsd:string");
+    }
+
+    @Test public void testDifferentKind_03() {
+        testEvalNotComparable("<ex:uri> <= 'A'^^xsd:string");
+    }
+
+    @Test public void testDifferentKind_04() {
+        testEval("<ex:uri> = 'A'^^xsd:string", NodeValue.FALSE);
+    }
+
+    @Test public void testDifferentKind_05() {
+        testEval("<<( <ex:s> <ex:p> <ex:o> )>> = 'A'^^xsd:string", NodeValue.FALSE);
+    }
+
+    // Literals; known disjoint value spaces.
+
+    @Test public void testKnownDifferent_01() {
+        testEval("'1.0e0'^^xsd:double = 'A'^^xsd:string", NodeValue.FALSE);
+    }
+
+    @Test public void testNotComparable_01() {
+        testEvalNotComparable("'1.0e0'^^xsd:double >= 'A'^^xsd:string");
+    }
+
+    @Test public void testNotComparable_02() {
+        testEvalNotComparable("'1.0e0'^^xsd:double < 'A'^^xsd:string");
     }
 
     @Test public void testSameUnknown_1() {
         NodeValue nv1 = NodeValue.makeNode(NodeFactory.createURI("test:abc"));
         NodeValue nv2 = NodeValue.makeNode(NodeFactory.createURI("test:abc"));
 
-        assertTrue(NodeValue.sameValueAs(nv1, nv2));
-        assertFalse(NodeValue.notSameValueAs(nv1, nv2));
+        assertTrue(NodeValue.equalsByValue(nv1, nv2));
+        assertFalse(NodeValue.notEqualsByValue(nv1, nv2));
         int x = NodeValue.compare(nv1, nv2);
         assertEquals(Expr.CMP_EQUAL, x);
     }
@@ -532,25 +643,14 @@ public class TestXSDFuncOp {
         NodeValue nv1 = NodeValue.makeNode(NodeFactory.createURI("test:xyz"));
         NodeValue nv2 = NodeValue.makeNode(NodeFactory.createURI("test:abc"));
 
-        assertFalse(NodeValue.sameValueAs(nv1, nv2));
-        assertTrue(NodeValue.notSameValueAs(nv1, nv2));
+        assertFalse(NodeValue.equalsByValue(nv1, nv2));
+        assertTrue(NodeValue.notEqualsByValue(nv1, nv2));
         // Not value-comparable.
         assertThrows(ExprNotComparableException.class, ()->NodeValue.compare(nv1, nv2));
         //assertEquals(Expr.CMP_UNEQUAL, x);
     }
 
-    @Test
-    public void testSameUnknown_3() {
-        NodeValue nv1 = NodeValue.makeNode(NodeFactory.createBlankNode());
-        NodeValue nv2 = NodeValue.makeNode(NodeFactory.createURI("test:abc"));
-
-        assertFalse(NodeValue.sameValueAs(nv1, nv2));
-        assertTrue(NodeValue.notSameValueAs(nv1, nv2));
-
-        assertThrows(ExprNotComparableException.class, ()->NodeValue.compare(nv1, nv2));
-    }
-
-    // ---- sameValueAs -- xsd:dateTime
+    // ---- equalsByValue -- xsd:dateTime
 
     // SameValue and compare of date and dateTimes
     // Timezone trickynesses - if one has a TZ and the other has not, then a difference of 14 hours
@@ -560,16 +660,16 @@ public class TestXSDFuncOp {
         NodeValue nv1 = NodeValue.makeDateTime("2007-09-04T09:22:03");
         NodeValue nv2 = NodeValue.makeDateTime("2007-09-04T09:22:03");
 
-        assertTrue(NodeValue.sameValueAs(nv1, nv2));
-        assertFalse(NodeValue.notSameValueAs(nv1, nv2));
+        assertTrue(NodeValue.equalsByValue(nv1, nv2));
+        assertFalse(NodeValue.notEqualsByValue(nv1, nv2));
     }
 
     @Test public void testSameDateTime_2() {
         NodeValue nv1 = NodeValue.makeDateTime("2007-09-04T09:22:03");
         NodeValue nv2 = NodeValue.makeDateTime("2007-09-04T19:00:00");
 
-        assertFalse(NodeValue.sameValueAs(nv1, nv2));
-        assertTrue(NodeValue.notSameValueAs(nv1, nv2));
+        assertFalse(NodeValue.equalsByValue(nv1, nv2));
+        assertTrue(NodeValue.notEqualsByValue(nv1, nv2));
     }
 
     @Test public void testSameDateTime_3() {
@@ -577,8 +677,8 @@ public class TestXSDFuncOp {
         NodeValue nv1 = NodeValue.makeDateTime("2007-09-04T10:22:03+01:00");
         NodeValue nv2 = NodeValue.makeDateTime("2007-09-04T09:22:03Z");
 
-        assertTrue(NodeValue.sameValueAs(nv1, nv2));
-        assertFalse(NodeValue.notSameValueAs(nv1, nv2));
+        assertTrue(NodeValue.equalsByValue(nv1, nv2));
+        assertFalse(NodeValue.notEqualsByValue(nv1, nv2));
     }
 
     @Test public void testSameDateTime_4() {
@@ -586,42 +686,42 @@ public class TestXSDFuncOp {
         NodeValue nv1 = NodeValue.makeDateTime("2007-09-04T10:22:03+01:00");
         NodeValue nv2 = NodeValue.makeDateTime("2007-09-04T10:22:03Z");
 
-        assertFalse(NodeValue.sameValueAs(nv1, nv2));
-        assertTrue(NodeValue.notSameValueAs(nv1, nv2));
+        assertFalse(NodeValue.equalsByValue(nv1, nv2));
+        assertTrue(NodeValue.notEqualsByValue(nv1, nv2));
     }
 
     @Test public void testSameDateTime_5() {
         NodeValue nv1 = NodeValue.makeDateTime("2007-09-04T10:22:03+01:00");
-        NodeValue nv2 = NodeValue.makeDateTime("2007-09-04T09:22:03");     // No
-                                                                           // timezone
+        // No timezone
+        NodeValue nv2 = NodeValue.makeDateTime("2007-09-04T09:22:03");
 
         try {
-            NodeValue.sameValueAs(nv1, nv2);
-            fail("Should not sameValueAs (but did) " + nv1 + " & " + nv2);
+            NodeValue.equalsByValue(nv1, nv2);
+            fail("Should not pass equalsByValue (but did) " + nv1 + " & " + nv2);
         } catch (ExprEvalException ex) {}
 
         try {
-            NodeValue.notSameValueAs(nv1, nv2);
-            fail("Should not notSameValueAs (but did) " + nv1 + " & " + nv2);
+            NodeValue.notEqualsByValue(nv1, nv2);
+            fail("Should not pass notEqualsByValue (but did) " + nv1 + " & " + nv2);
         } catch (ExprEvalException ex) {}
     }
 
-    // ---- sameValueAs -- xsd:date
+    // ---- equalsByValue -- xsd:date
 
     @Test public void testSameDate_1() {
         NodeValue nv1 = NodeValue.makeDate("2007-09-04");
         NodeValue nv2 = NodeValue.makeDate("2007-09-04");
 
-        assertTrue(NodeValue.sameValueAs(nv1, nv2));
-        assertFalse(NodeValue.notSameValueAs(nv1, nv2));
+        assertTrue(NodeValue.equalsByValue(nv1, nv2));
+        assertFalse(NodeValue.notEqualsByValue(nv1, nv2));
     }
 
     @Test public void testSameDate_2() {
         NodeValue nv1 = NodeValue.makeDate("2007-09-04Z");
         NodeValue nv2 = NodeValue.makeDate("2007-09-04+00:00");
 
-        assertTrue(NodeValue.sameValueAs(nv1, nv2));
-        assertFalse(NodeValue.notSameValueAs(nv1, nv2));
+        assertTrue(NodeValue.equalsByValue(nv1, nv2));
+        assertFalse(NodeValue.notEqualsByValue(nv1, nv2));
     }
 
     @Test public void testSameDate_3() {
@@ -629,13 +729,13 @@ public class TestXSDFuncOp {
         NodeValue nv2 = NodeValue.makeDate("2007-09-04");     // No timezone
 
         try {
-            NodeValue.sameValueAs(nv1, nv2);
-            fail("Should not sameValueAs (but did) " + nv1 + " & " + nv2);
+            NodeValue.equalsByValue(nv1, nv2);
+            fail("Should not pass equalsByValue (but did) " + nv1 + " & " + nv2);
         } catch (ExprEvalException ex) {}
 
         try {
-            NodeValue.notSameValueAs(nv1, nv2);
-            fail("Should not notSameValueAs (but did) " + nv1 + " & " + nv2);
+            NodeValue.notEqualsByValue(nv1, nv2);
+            fail("Should not pass notEqualsByValue (but did) " + nv1 + " & " + nv2);
         } catch (ExprEvalException ex) {}
     }
 
@@ -725,6 +825,18 @@ public class TestXSDFuncOp {
         if ( x == Expr.CMP_LESS || x == Expr.CMP_GREATER )
             y = -x;
         assertEquals(NodeValue.compare(nv2, nv1), y, "Not symmetric: ("+s1+", "+s2+")");
+    }
+
+    private static void testEval(String exprStr, String exprStrExpected) {
+        LibTestExpr.test(exprStr, exprStrExpected);
+    }
+
+    private static void testEval(String exprStr, NodeValue expected) {
+        LibTestExpr.test(exprStr, expected);
+    }
+
+    private static void testEvalNotComparable(String exprStr) {
+        assertThrows(ExprNotComparableException.class, ()-> LibTestExpr.eval(exprStr));
     }
 
     private static String name(int cmp) {
@@ -993,7 +1105,7 @@ public class TestXSDFuncOp {
 
         assertTrue(result.isDouble());
         assertFalse(result.isDecimal());
-        assertTrue( NodeValue.sameValueAs( two, result));
+        assertTrue( NodeValue.equalsByValue( two, result));
         assertTrue( two.asNode().sameValueAs(result.asNode()) );
     }
 
@@ -1003,7 +1115,7 @@ public class TestXSDFuncOp {
         NodeValue result = XSDFuncOp.sqrt( four );
 
         assertTrue(result.isDouble());
-        assertTrue( NodeValue.sameValueAs( two, result));
+        assertTrue( NodeValue.equalsByValue( two, result));
 
         assertNotNull(result.asNode());
     }

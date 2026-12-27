@@ -40,17 +40,16 @@ public class AggCountVarDistinct extends AggregatorBase
     public Aggregator copy(ExprList exprs) { return new AggCountVarDistinct(exprs.get(0)); }
 
     @Override
-    public Accumulator createAccumulator()
-    { 
-        return new AccCountDistinctVar(getExpr()); 
+    public Accumulator createAccumulator() {
+        return new AccCountDistinctVar(getExpr());
     }
 
     @Override
-    public Node getValueEmpty()     { return NodeConst.nodeZero; } 
+    public Node getValueEmpty()     { return NodeConst.nodeZero; }
 
     @Override
     public int hashCode()   { return HC_AggCountVar ^ exprList.hashCode(); }
-    
+
     @Override
     public boolean equals(Aggregator other, boolean bySyntax) {
         if ( other == null ) return false;

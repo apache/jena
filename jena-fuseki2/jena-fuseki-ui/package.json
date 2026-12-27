@@ -31,11 +31,11 @@
     "bootstrap": "^5.3.2",
     "codemirror": "6.0.2",
     "mitt": "^3.0.1",
-    "qs": "6.16.0",
+    "qs": "6.17.2",
     "vue": "^3.5.26",
-    "vue-router": "^5.0.2",
+    "vue-router": "^5.7.1",
     "vue-upload-component": "^3.1.8",
-    "yasgui-geo-tg": "Thib-G/yasgui-geo-tg#34cacd5"
+    "yasgui-geo-tg": "^1.1.1"
   },
   "dependenciesMeta": {
     "@fortawesome/fontawesome-common-types": {
@@ -65,10 +65,10 @@
     "cypress": "^16.0.0",
     "cypress-vite": "^1.4.2",
     "eslint": "^10.0.1",
-    "eslint-plugin-cypress": "7.0.2",
+    "eslint-plugin-cypress": "7.3.0",
     "eslint-plugin-vue": "^10.8.0",
     "globals": "^17.4.0",
-    "jsdom": "^30.0.0",
+    "jsdom": "^31.0.0",
     "json-server": "^0.17.4",
     "nodemon": "^3.0.1",
     "sass-embedded": "^1.97.1",
@@ -82,9 +82,9 @@
     "webpack": "^5.104.1"
   },
   "resolutions": {
-    "on-headers": ">=1.1.0",
-    "picomatch": ">=4.0.4",
-    "minimatch": ">=9.0.7"
+    "tar": ">=8.1.9",
+    "minimatch": ">=11.0.10",
+    "decode-uri-component": ">=0.5.1"
   },
-  "packageManager": "yarn@4.18.0+sha512.fcb8716fe7cd0eece141ffc18b92193a9df9204c1ba83189c288835223fc0bbe64af473bab0d5e9927a7daeb5caf2bb07eb2787cc9338ca040ea125f2a1f2f7e"
+  "packageManager": "yarn@4.19.0"
 }

@@ -26,19 +26,16 @@ import static org.apache.jena.atlas.lib.Lib.equalsOrNulls;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.Writer;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
 import com.apicatalog.jsonld.JsonLd;
-import com.apicatalog.jsonld.JsonLdError;
-import com.apicatalog.jsonld.JsonLdOptions;
-import com.apicatalog.jsonld.api.CompactionApi;
-import com.apicatalog.jsonld.document.Document;
-import com.apicatalog.jsonld.document.JsonDocument;
+import com.apicatalog.jsonld.JsonLdException;
+import com.apicatalog.jsonld.Options;
 import com.apicatalog.jsonld.lang.Keywords;
 
-import jakarta.json.*;
-import jakarta.json.stream.JsonGenerator;
 import org.apache.jena.atlas.logging.FmtLog;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFFormat;
@@ -46,16 +43,13 @@ import org.apache.jena.riot.RDFFormatVariant;
 import org.apache.jena.riot.WriterDatasetRIOT;
 import org.apache.jena.riot.system.PrefixMap;
 import org.apache.jena.riot.system.jsonld.JenaToTitanium;
+import org.apache.jena.riot.system.jsonld.JsonLD_Gson;
 import org.apache.jena.riot.system.jsonld.TitaniumJsonLdOptions;
 import org.apache.jena.shared.JenaException;
 import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.util.Context;
 
 public class JsonLD11Writer implements WriterDatasetRIOT {
-    // It does not matter what the non-null value of PRETTY_PRINTING is (it could be "false"!).
-    // It is the keys presence that matters.
-    private static Map<String, ?> configIndented = Map.of(JsonGenerator.PRETTY_PRINTING, true);
-    private static Map<String, ?> configFlat = Map.of();
 
     private final RDFFormat format;
 
@@ -84,11 +78,11 @@ public class JsonLD11Writer implements WriterDatasetRIOT {
 
     private void write$(OutputStream output, Writer writer, DatasetGraph dsg, String baseURI, Context context) {
         try {
-            JsonLdOptions opts = TitaniumJsonLdOptions.get(baseURI, context);
-            JsonArray array = JenaToTitanium.convert(dsg, opts);
+            Options opts = TitaniumJsonLdOptions.get(baseURI, context);
+            Collection<?> array = JenaToTitanium.convert(dsg, opts);
 
             RDFFormatVariant variant = format.getVariant();
-            JsonStructure writeThis;
+            Object writeThis;
             boolean indented = true;
 
             // Choose algorithms
@@ -108,7 +102,7 @@ public class JsonLD11Writer implements WriterDatasetRIOT {
                 return;
             }
 
-            if ( ! ( writeThis instanceof JsonObject ) ) {
+            if ( ! ( writeThis instanceof Map ) ) {
                 FmtLog.warn(this.getClass(), "Output is not a JSON object (%s)", writeThis.getClass().getSimpleName());
             }
 
@@ -118,93 +112,58 @@ public class JsonLD11Writer implements WriterDatasetRIOT {
         }
     }
 
-    private Map<String, ?> config(boolean indented) {
-        return indented ? configIndented : configFlat;
-    }
-
     // Plain - no @context.
-    private JsonStructure writePlain(JsonArray array, DatasetGraph dsg) throws JsonLdError {
-        JsonObject writeRdf = Json.createObjectBuilder()
-                .add(Keywords.GRAPH, array)
-                .build();
+    private Object writePlain(Collection<?> array, DatasetGraph dsg) throws JsonLdException {
+        Map<String, Object> writeRdf = new LinkedHashMap<>();
+        writeRdf.put(Keywords.GRAPH, array);
         return writeRdf;
     }
 
-    private JsonStructure writePretty(JsonArray array, DatasetGraph dsg) throws JsonLdError {
-        JsonLdOptions options = new JsonLdOptions();
+    private Object writePretty(Collection<?> array, DatasetGraph dsg) throws JsonLdException {
+        Options options = Options.create();
         // Native types.
         // This looses information -- xsd:int becomes xsd:integer, xsd:double becomes xsd:decimal
-        //   options.setUseNativeTypes(true);
+        //   options.useNativeTypes(true);
+        options.rdfStar(true);
 
         // Build context
-        JsonObjectBuilder cxt = Json.createObjectBuilder();
+        Map<String, Object> cxt = new LinkedHashMap<>();
         // Do not add @version. JSON-LD 1.0 processors would reject any input even if it is OK for JSON-LD 1.0.
-        //cxt.add(Keywords.VERSION, "1.1");
+        //cxt.put(Keywords.VERSION, "1.1");
         dsg.prefixes().forEach((k, v) -> {
             if ( ! k.isEmpty() )
-                cxt.add(k, v);
+                cxt.put(k, v);
         });
         String vocab = dsg.prefixes().get("");
         if ( vocab != null )
-            cxt.add(Keywords.VOCAB, vocab);
+            cxt.put(Keywords.VOCAB, vocab);
 
-        JsonObject context = cxt.build();
+        Map<String, Object> context = cxt;
 
         // Object to write.
-        JsonObject writeRdf = Json.createObjectBuilder()
-                .add(Keywords.CONTEXT, context)
-                .add(Keywords.GRAPH, array)
-                .build();
-        Document contextDoc = JsonDocument.of(context);
+        Map<String, Object> writeRdf = new LinkedHashMap<>();
+        writeRdf.put(Keywords.CONTEXT, context);
+        writeRdf.put(Keywords.GRAPH, array);
 
         // Compaction.
-        CompactionApi api = JsonLd.compact(JsonDocument.of(writeRdf), contextDoc);
-        api.rdfStar();
 //        // Non-absolute URIs.
 //        if ( dsg.prefixes().containsPrefix("") )
-//            api.base(dsg.prefixes().get(""));
-        // JSON Object to output - JSON array
-        JsonStructure x = api.get();
-        return x;
+//            options.base(dsg.prefixes().get(""));
+        // JSON Object to output
+        return JsonLd.compact(writeRdf, context, options);
     }
 
-    /*
-     * if (pretty) {
-        Map<String, Boolean> config = new HashMap<>();
-        config.put(JsonGenerator.PRETTY_PRINTING, true);
-        JsonWriterFactory jwf = Json.createWriterFactory(config);
-        StringWriter sw = new StringWriter();
-        try (JsonWriter jsonWriter = jwf.createWriter(sw)) {
-            jsonWriter.writeObject(jsonObject);
-        }
-        // return "Content-Type: application/json", not "text/plain"
-        MediaType mediaType = MediaType.APPLICATION_JSON_TYPE;
-        return Response.ok(sw.toString(), mediaType).build();
-    } else {
-        return Response.ok(jsonObject).build();
-    }
-     */
-
-    // JsonWriter
-
-
-    private void writeJson(JsonStructure json, OutputStream output, Writer writer, boolean indented) throws IOException {
-        JsonWriter jw = startWrite(output, writer, true);
-        try {
-            jw.write(json);
-        } finally {
-            finishWrite(output, writer, true);
-        }
+    private void writeJson(Object json, OutputStream output, Writer writer, boolean indented) throws IOException {
+        // GSON
+        if ( output != null )
+            JsonLD_Gson.write(json, output, indented);
+        else
+            JsonLD_Gson.write(json, writer, indented);
+        // Always terminate the output with a newline, including for FLAT.
+        finishWrite(output, writer, true);
     }
 
-    private JsonWriter startWrite(OutputStream output, Writer writer, boolean indented) {
-        Map<String,?> config = config(indented);
-        JsonWriterFactory factory = Json.createWriterFactory(config);
-        return (output != null ) ? factory.createWriter(output) : factory.createWriter(writer);
-    }
-
-    private void finishWrite(OutputStream output, Writer writer, boolean indented) throws IOException {
-        boolean outputNL = indented;
+    private void finishWrite(OutputStream output, Writer writer, boolean outputNL) throws IOException {
         if ( output != null ) {
             if (outputNL) output.write('\n');
             output.flush();

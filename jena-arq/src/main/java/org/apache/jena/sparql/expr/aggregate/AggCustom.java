@@ -185,5 +185,4 @@ public class AggCustom extends AggregatorBase {
             return null;
         }
     }
-
 }

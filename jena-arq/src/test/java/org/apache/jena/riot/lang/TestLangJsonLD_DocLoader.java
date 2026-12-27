@@ -26,21 +26,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
+import java.util.Map;
 
-import com.apicatalog.jsonld.JsonLdError;
-import com.apicatalog.jsonld.JsonLdOptions;
-import com.apicatalog.jsonld.context.cache.Cache;
-import com.apicatalog.jsonld.context.cache.LruCache;
-import com.apicatalog.jsonld.document.Document;
-import com.apicatalog.jsonld.document.JsonDocument;
+import com.apicatalog.jsonld.Document;
+import com.apicatalog.jsonld.Options;
+import com.apicatalog.jsonld.loader.CacheLoader;
 import com.apicatalog.jsonld.loader.DocumentLoader;
-import com.apicatalog.jsonld.loader.DocumentLoaderOptions;
-import com.apicatalog.jsonld.loader.HttpLoader;
+import com.apicatalog.jsonld.loader.LoaderException;
+import com.apicatalog.web.media.MediaType;
 
 import org.junit.jupiter.api.Test;
 
-import jakarta.json.Json;
-import jakarta.json.JsonObject;
 import org.apache.jena.riot.RDFParser;
 import org.apache.jena.riot.RDFParserBuilder;
 import org.apache.jena.riot.system.StreamRDF;
@@ -99,14 +95,14 @@ public class TestLangJsonLD_DocLoader {
     }
 
     private final Context setupContext(TestDocumentLoader docLoader, boolean withCache) {
-        JsonLdOptions opts = new JsonLdOptions();
+        Options opts = Options.create();
 
-        opts.setDocumentLoader(docLoader);
-
-        if ( withCache ) {
-            Cache<String, Document> documentCache = new LruCache<>(256);
-            opts.setDocumentCache(documentCache);
-        }
+        // Titanium 2.x: the document cache is a DocumentLoader wrapper
+        // (CacheLoader), not a field of the options.
+        DocumentLoader loader = withCache
+                ? CacheLoader.create(docLoader, 256)
+                : docLoader;
+        opts.loader(loader);
 
         Context context = new Context();
         context.set(LangJSONLD11.JSONLD_OPTIONS, opts);
@@ -118,16 +114,12 @@ public class TestLangJsonLD_DocLoader {
         public int COUNTER = 0;
 
         @Override
-        public Document loadDocument(URI url, DocumentLoaderOptions options) throws JsonLdError {
-            DocumentLoader loader = HttpLoader.defaultInstance();
-            JsonObject obj =
-                    Json.createObjectBuilder()
-                    .add("@context", JsonObject.EMPTY_JSON_OBJECT)
-                    .build();
-
+        public Document loadDocument(URI url, DocumentLoader.Options options) throws LoaderException {
             COUNTER++;
-            // Return an minimally empty JSON-LD document.
-            return JsonDocument.of(obj);
+            // Return a minimally empty JSON-LD document.
+            // Titanium 2.x content is plain Map/Collection.
+            Map<String, Object> obj = Map.of("@context", Map.of());
+            return new Document(url, obj, MediaType.JSON_LD, null, null);
         }
     }
 }

@@ -21,29 +21,50 @@
 
 package org.apache.jena.riot.system.jsonld;
 
+import java.util.Collection;
+import java.util.Map;
+
+import com.apicatalog.jsonld.Document;
 import com.apicatalog.jsonld.JsonLd;
-import com.apicatalog.jsonld.JsonLdError;
-import com.apicatalog.jsonld.JsonLdOptions;
-import com.apicatalog.jsonld.document.Document;
-import com.apicatalog.rdf.api.RdfConsumerException;
-import com.apicatalog.rdf.api.RdfQuadConsumer;
+import com.apicatalog.jsonld.JsonLdException;
+import com.apicatalog.jsonld.Options;
+import com.apicatalog.jsonld.tordf.JsonLdToQuads.QuadConsumer;
+
 import org.apache.jena.datatypes.RDFDatatype;
 import org.apache.jena.datatypes.TypeMapper;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.Triple;
+import org.apache.jena.riot.RiotException;
 import org.apache.jena.riot.system.ParserProfile;
 import org.apache.jena.riot.system.StreamRDF;
 import org.apache.jena.sparql.core.Quad;
 
 public class TitaniumToJena {
 
-    /** Translates a Titanium document to a {@link StreamRDF}  **/
-    public static void convert(Document document, JsonLdOptions opts, StreamRDF output, ParserProfile profile) throws JsonLdError {
-        RdfQuadConsumer consumer = new JsonLDToStreamRDF(output, profile);
-        JsonLd.toRdf(document).options(opts).provide(consumer);
+    /**
+     * Translates a parsed JSON-LD document to a {@link StreamRDF}. The document is
+     * the representation used by Titanium JSON-LD: a {@code Map} for a JSON object,
+     * a {@code Collection} for a JSON array, as produced by {@link JsonLD_Gson}.
+     */
+    @SuppressWarnings("unchecked")
+    public static void convert(Object json, Options opts, StreamRDF output, ParserProfile profile) throws JsonLdException {
+        QuadConsumer consumer = new JsonLDToStreamRDF(output, profile);
+        if ( json instanceof Map )
+            JsonLd.toRdf((Map<String, ?>)json, consumer, opts);
+        else if ( json instanceof Collection )
+            JsonLd.toRdf((Collection<?>)json, consumer, opts);
+        else
+            throw new RiotException("JSON-LD document is not a JSON object or array: "
+                                    + (json == null ? "null" : json.getClass().getName()));
     }
 
-    static class JsonLDToStreamRDF implements RdfQuadConsumer {
+    /** Translates a Titanium document to a {@link StreamRDF}  **/
+    public static void convert(Document document, Options opts, StreamRDF output, ParserProfile profile) throws JsonLdException {
+        QuadConsumer consumer = new JsonLDToStreamRDF(output, profile);
+        JsonLd.toRdf(document, consumer, opts);
+    }
+
+    static class JsonLDToStreamRDF implements QuadConsumer {
         private static final long line = -1L;
         private static final long col = -1L;
 
@@ -56,15 +77,15 @@ public class TitaniumToJena {
         }
 
         @Override
-        public RdfQuadConsumer quad(String subject, String predicate, String object,
-                                    String datatype, String language, String direction,
-                                    String graph) throws RdfConsumerException {
+        public void quad(String subject, String predicate, String object,
+                         String datatype, String language, String direction,
+                         String graph) {
             Node g = (graph == null) ? null : convertToNode(graph);
             Node s = convertToNode(subject);
             Node p = convertToNode(predicate);
             Node o;
 
-            if ( RdfQuadConsumer.isLiteral(datatype, language, direction) )
+            if ( isLiteral(datatype, language, direction) )
                 o = convertToLiteral(object, datatype, language, direction);
             else
                 o = convertToNode(object);
@@ -73,10 +94,10 @@ public class TitaniumToJena {
                 output.triple(Triple.create(s, p, o));
             else
                 output.quad(Quad.create(g, s, p, o));
-            return this;
         }
+
         private Node convertToNode(String str) {
-            if ( RdfQuadConsumer.isBlank(str) ) {
+            if ( isBlank(str) ) {
                 str = str.substring(2); // Remove "_:"
                 return profile.getFactorRDF().createBlankNode(str);
             }
@@ -85,12 +106,33 @@ public class TitaniumToJena {
         }
 
         private Node convertToLiteral(String lexical, String datatypeURI, String language, String direction) {
-            if ( RdfQuadConsumer.isLangString(datatypeURI, language, direction) )
+            if ( isLangString(datatypeURI, language, direction) )
                 return profile.createLangLiteral(lexical, language, line, col);
-            if ( RdfQuadConsumer.isDirLangString(datatypeURI, language, direction) )
+            if ( isDirLangString(datatypeURI, language, direction) )
                 return profile.createLangDirLiteral(lexical, language, direction, line, col);
             RDFDatatype dType = TypeMapper.getInstance().getSafeTypeByName(datatypeURI) ;
             return profile.createTypedLiteral(lexical, dType, line, col);
+        }
+
+        /*
+         * Titanium 2.x removed the RdfQuadConsumer static helpers that classified a
+         * quad's object term. These are those tests, unchanged.
+         */
+
+        private static boolean isLiteral(String datatype, String language, String direction) {
+            return datatype != null;
+        }
+
+        private static boolean isLangString(String datatype, String language, String direction) {
+            return datatype != null && language != null && direction == null;
+        }
+
+        private static boolean isDirLangString(String datatype, String language, String direction) {
+            return datatype != null && language != null && direction != null;
+        }
+
+        private static boolean isBlank(String resource) {
+            return resource != null && resource.startsWith("_:");
         }
     }
 }

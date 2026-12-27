@@ -21,6 +21,8 @@
 
 package org.apache.jena.sparql.expr;
 
+import java.util.Map;
+
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.Triple;
 import org.apache.jena.sparql.ARQInternalErrorException;
@@ -246,5 +248,18 @@ public class ExprLib
         Expr e2 = nodeToExpr(t.getPredicate());
         Expr e3 = nodeToExpr(t.getObject());
         return new E_TripleFn(e1, e2, e3);
+    }
+
+    private static Map<Integer, String> CmpName = Map.of(Expr.CMP_GREATER, "GREATER",
+                                                         Expr.CMP_EQUAL, "EQUAL",
+                                                         Expr.CMP_LESS, "LESS",
+                                                         Expr.CMP_UNEQUAL, "UNEQUAL",
+                                                         Expr.CMP_INDETERMINATE, "INDETERMINATE");
+    /** Printable word for a comparision constant */
+    public static String cmpStr(int value) {
+        String x = CmpName.get(value);
+        if ( x != null )
+            return x;
+        return (value < 0) ? CmpName.get(Expr.CMP_LESS) : CmpName.get(Expr.CMP_GREATER);
     }
 }

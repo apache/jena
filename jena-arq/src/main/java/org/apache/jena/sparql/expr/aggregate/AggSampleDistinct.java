@@ -31,7 +31,7 @@ import org.apache.jena.sparql.function.FunctionEnv;
 public class AggSampleDistinct extends AggregatorBase
 {
     // ---- Sample(DISTINCT expr)
-    public AggSampleDistinct(Expr expr) { super("SAMPLE", true, expr); } 
+    public AggSampleDistinct(Expr expr) { super("SAMPLE", true, expr); }
     @Override
     public Aggregator copy(ExprList exprs) { return new AggSampleDistinct(exprs.get(0)); }
 
@@ -50,19 +50,20 @@ public class AggSampleDistinct extends AggregatorBase
             return false;
         AggSampleDistinct agg = (AggSampleDistinct)other;
         return this.exprList.equals(agg.exprList, bySyntax);
-    } 
+    }
 
     @Override
-    public Node getValueEmpty()     { return null; } 
+    public Node getValueEmpty()     { return null; }
 
     // ---- Accumulator
-    private static class AccSampleDistict extends AccumulatorExpr
-    {
+    private static class AccSampleDistict extends AccumulatorExpr {
         // For sample, DISTINCT is a no-op - this code is picks the last element.
         // it does not need the group to made made distinct.
         private NodeValue sampleSoFar = null;
 
-        public AccSampleDistict(Expr expr) { super(expr, false); }
+        public AccSampleDistict(Expr expr) {
+            super(expr, false);
+        }
 
         @Override
         public void accumulate(NodeValue nv, Binding binding, FunctionEnv functionEnv) {
@@ -72,15 +73,15 @@ public class AggSampleDistinct extends AggregatorBase
         }
 
         @Override
-        protected void accumulateError(Binding binding, FunctionEnv functionEnv)
-        {}
-        
+        protected void accumulateError(Binding binding, FunctionEnv functionEnv) {}
+
         @Override
-        public NodeValue getAccValue()
-        { return sampleSoFar; }
-        
+        public NodeValue getAccValue() {
+            return sampleSoFar;
+        }
+
         @Override
-        public NodeValue getValue() { 
+        public NodeValue getValue() {
             // Return any seen value and null only if none.
             return getAccValue();
         }

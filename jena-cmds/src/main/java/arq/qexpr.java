@@ -192,7 +192,6 @@ public class qexpr {
                     }
                 } catch (ExprEvalException ex) {
                     ex.printStackTrace();
-
                     System.out.println("Exception: " + ex.getMessage());
                     throw new TerminationException(2);
                 }

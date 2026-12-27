@@ -33,36 +33,36 @@ import org.apache.jena.sparql.function.FunctionEnv;
 public class AggSumDistinct  extends AggregatorBase
 {
     // ---- SUM(DISTINCT expr)
-    public AggSumDistinct(Expr expr) { super("SUM", true, expr); } 
+    public AggSumDistinct(Expr expr) { super("SUM", true, expr); }
     @Override
     public Aggregator copy(ExprList exprs) { return new AggSumDistinct(exprs.get(0)); }
 
-    private static final NodeValue noValuesToSum = NodeValue.nvZERO; 
-    
+    private static final NodeValue noValuesToSum = NodeValue.nvZERO;
+
     @Override
     public Accumulator createAccumulator()
-    { 
+    {
         return new AccSumDistinct(getExpr());
     }
 
     @Override
     public int hashCode()   { return HC_AggSumDistinct ^ getExpr().hashCode(); }
-    
+
     @Override
     public boolean equals(Aggregator other, boolean bySyntax) {
         if ( other == null ) return false;
-        if ( this == other ) return true; 
+        if ( this == other ) return true;
         if ( ! ( other instanceof AggSumDistinct ) )
             return false;
         AggSumDistinct agg = (AggSumDistinct)other;
         return getExpr().equals(agg.getExpr(), bySyntax);
-    } 
+    }
 
     @Override
-    public Node getValueEmpty()     { return NodeValue.toNode(noValuesToSum); } 
+    public Node getValueEmpty()     { return NodeValue.toNode(noValuesToSum); }
 
     // ---- Accumulator
-    class AccSumDistinct extends AccumulatorExpr
+    private static class AccSumDistinct extends AccumulatorExpr
     {
         // Non-empty case but still can be nothing because the expression may be undefined.
         private NodeValue total = null;
@@ -71,7 +71,7 @@ public class AggSumDistinct  extends AggregatorBase
 
         @Override
         public void accumulate(NodeValue nv, Binding binding, FunctionEnv functionEnv)
-        { 
+        {
             if ( nv.isNumber() )
             {
                 if ( total == null )
@@ -82,7 +82,7 @@ public class AggSumDistinct  extends AggregatorBase
             else
                 throw new ExprEvalException("Not a number: "+nv);
         }
-        
+
         @Override
         public NodeValue getAccValue()
         { return total; }

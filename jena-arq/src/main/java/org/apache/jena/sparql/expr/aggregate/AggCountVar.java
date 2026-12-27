@@ -37,14 +37,13 @@ public class AggCountVar extends AggregatorBase
     public Aggregator copy(ExprList expr) { return new AggCountVar(expr.get(0)); }
 
     @Override
-    public Accumulator createAccumulator()
-    { 
+    public Accumulator createAccumulator() {
         return new AccCountVar(getExpr());
     }
 
     @Override
     public int hashCode()   { return HC_AggCountVar ^ exprList.hashCode(); }
-    
+
     @Override
     public boolean equals(Aggregator other, boolean bySyntax) {
         if ( other == null ) return false;
@@ -56,7 +55,7 @@ public class AggCountVar extends AggregatorBase
     }
 
     @Override
-    public Node getValueEmpty()     { return NodeConst.nodeZero; } 
+    public Node getValueEmpty()     { return NodeConst.nodeZero; }
 
     // ---- Accumulator
     private static class AccCountVar extends AccumulatorExpr
@@ -71,7 +70,7 @@ public class AggCountVar extends AggregatorBase
         @Override
         protected void accumulateError(Binding binding, FunctionEnv functionEnv)
         {}
-        
+
         // Ignore errors.
         @Override
         public NodeValue getValue()

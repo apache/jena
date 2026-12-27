@@ -252,15 +252,6 @@ and includes material
   
 - - - - - - - - - - - - - - - - - - - - - - -
 
-Jakarta JSON Processing (JSON-P)
-https://eclipse-ee4j.github.io/jsonp/
-is licensed under the Eclipse Public License 2.0.
-http://www.eclipse.org/legal/epl-2.0
-
-org.glassfish:jakarta.json
-is licensed under the Eclipse Public License 2.0.
-http://www.eclipse.org/legal/epl-2.0
-
 The UnixCrypt.java code implements the one way cryptography used by
 Unix systems for simple password protection.  Copyright 1996 Aki Yoshida,
 modified April 2001  by Iris Van den Broeke, Daniel Deville.

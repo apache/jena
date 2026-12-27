@@ -334,7 +334,6 @@ void AskQuery() : {}
   <ASK> { getQuery().setQueryAskType() ; }
   ( DatasetClause() )*
   WhereClause()
-  SolutionModifier()
 }
 
 #ifdef ARQ
@@ -2686,7 +2685,10 @@ TOKEN: {
   <#WS: " " | "\t" | "\n" | "\r" | "\f">
 |
   // Whitespace or comment.
-  <#WSC: <WS> | <SINGLE_LINE_COMMENT> >
+  // A comment inside a token (NIL, ANON, ...) must include its line ending.
+  // Otherwise the longest match can end the comment early, at a ")" or "]"
+  // inside the comment text.
+  <#WSC: <WS> | ("#" (~["\n","\r"])* ("\n"|"\r"|"\r\n")) >
 #ifdef ARQ
 |
   <BOM:    "\uFEFF">

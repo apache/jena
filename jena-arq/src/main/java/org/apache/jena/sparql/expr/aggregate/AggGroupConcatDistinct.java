@@ -30,26 +30,23 @@ import org.apache.jena.sparql.expr.ExprList;
 import org.apache.jena.sparql.expr.NodeValue;
 import org.apache.jena.sparql.function.FunctionEnv;
 import org.apache.jena.sparql.serializer.SerializationContext;
+import org.apache.jena.sparql.graph.NodeConst;
 
 public class AggGroupConcatDistinct extends AggregatorBase
 {
     private final String separator;
     private final String effectiveSeparator;
 
-    public AggGroupConcatDistinct(Expr expr, String separator)
-    { 
-        this(expr, 
-             ( separator != null ) ? separator : AggGroupConcat.SeparatorDefault ,
-             separator);
+    public AggGroupConcatDistinct(Expr expr, String separator) {
+        this(expr, (separator != null) ? separator : AggGroupConcat.SeparatorDefault, separator);
     }
 
-    private AggGroupConcatDistinct(Expr expr, String effectiveSeparator, String separatorSeen)
-    {
+    private AggGroupConcatDistinct(Expr expr, String effectiveSeparator, String separatorSeen) {
         super("GROUP_CONCAT", true, expr);
         this.separator = separatorSeen;
-        this.effectiveSeparator = effectiveSeparator; 
+        this.effectiveSeparator = effectiveSeparator;
     }
-    
+
     @Override
     public Aggregator copy(ExprList exprs) { return new AggGroupConcatDistinct(exprs.get(0), effectiveSeparator, separator); }
 
@@ -57,26 +54,26 @@ public class AggGroupConcatDistinct extends AggregatorBase
     public String toPrefixString() {
         return AggGroupConcat.prefixGroupConcatString(super.isDistinct,  separator, getExprList());
     }
-    
+
     @Override
     public String asSparqlExpr(SerializationContext sCxt) {
         return AggGroupConcat.asSparqlExpr(isDistinct, separator, exprList, sCxt);
     }
 
     @Override
-    public Accumulator createAccumulator()
-    { 
+    public Accumulator createAccumulator() {
         return new AccGroupConcatDistinct(getExpr(), effectiveSeparator);
     }
 
     public String getSeparator() { return separator; }
 
+    // GROUP_CONCAT over an empty group is the empty string, DISTINCT or not.
     @Override
-    public Node getValueEmpty()     { return null; } 
+    public Node getValueEmpty()     { return NodeConst.emptyString; }
 
     @Override
     public int hashCode()   { return HC_AggCountVar ^ getExpr().hashCode(); }
-    
+
     @Override
     public boolean equals(Aggregator other, boolean bySyntax) {
         if ( other == null ) return false;
@@ -84,13 +81,12 @@ public class AggGroupConcatDistinct extends AggregatorBase
         if ( ! ( other instanceof AggGroupConcatDistinct ) )
             return false;
         AggGroupConcatDistinct agg = (AggGroupConcatDistinct)other;
-        return Objects.equals(agg.getSeparator(),getSeparator()) && 
+        return Objects.equals(agg.getSeparator(),getSeparator()) &&
                 agg.getExpr().equals(getExpr(), bySyntax);
     }
-    
+
     // ---- Accumulator
-    static class AccGroupConcatDistinct extends AccumulatorExpr
-    {
+    static class AccGroupConcatDistinct extends AccumulatorExpr {
         private StringBuilder stringSoFar = new StringBuilder();
         private boolean first = true;
         private final String separator;
@@ -101,21 +97,20 @@ public class AggGroupConcatDistinct extends AggregatorBase
         }
 
         @Override
-        public void accumulate(NodeValue nv, Binding binding, FunctionEnv functionEnv)
-        {
+        public void accumulate(NodeValue nv, Binding binding, FunctionEnv functionEnv) {
             String str = nv.asString();
-            if ( ! first )
+            if ( !first )
                 stringSoFar.append(separator);
             stringSoFar.append(str);
             first = false;
         }
 
         @Override
-        protected void accumulateError(Binding binding, FunctionEnv functionEnv)
-        {}
-        
+        protected void accumulateError(Binding binding, FunctionEnv functionEnv) {}
+
         @Override
-        public NodeValue getAccValue()
-        { return NodeValue.makeString(stringSoFar.toString()); }
+        public NodeValue getAccValue() {
+            return NodeValue.makeString(stringSoFar.toString());
+        }
     }
 }

@@ -24,12 +24,14 @@ package org.apache.jena.riot.lang;
 import org.apache.jena.graph.Node;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFLanguages;
+import org.apache.jena.riot.RIOT;
 import org.apache.jena.riot.system.ParserProfile;
 import org.apache.jena.riot.system.StreamRDF;
 import org.apache.jena.riot.tokens.Token;
 import org.apache.jena.riot.tokens.TokenType;
 import org.apache.jena.riot.tokens.Tokenizer;
 import org.apache.jena.sparql.core.Quad;
+import org.apache.jena.sparql.util.Context;
 
 /**
  * N-Quads.
@@ -40,8 +42,14 @@ public class LangNQuads extends LangNTuple<Quad> {
     // Null for no graph.
     private Node currentGraph = null;
 
+    /** Use {@link #LangNQuads(Tokenizer, ParserProfile, StreamRDF, Context)} */
+    @Deprecated(forRemoval = true)
     public LangNQuads(Tokenizer tokens, ParserProfile profile, StreamRDF dest) {
-        super(tokens, profile, dest);
+        super(tokens, profile, dest, RIOT.getContext());
+    }
+
+    public LangNQuads(Tokenizer tokens, ParserProfile profile, StreamRDF dest, Context context) {
+        super(tokens, profile, dest, context);
     }
 
     @Override
@@ -53,14 +61,20 @@ public class LangNQuads extends LangNTuple<Quad> {
     @Override
     protected final void runParser() {
         while (hasNext()) {
-            Quad x = parseOne();
+            Quad x = parseOneStatement();
             if ( x != null )
                 dest.quad(x);
         }
     }
 
     @Override
-    protected final Quad parseOne() {
+    protected final Quad parseOneStatement() {
+        if ( parsePossibleKeywordDirective() )
+            return null;
+        return parseQuad();
+    }
+
+    protected final Quad parseQuad() {
         Token token = peekToken();
         Node s = parseSubject();
         Node p = parsePredicate();

@@ -60,6 +60,7 @@ public class Manifest
         } catch (RiotException ex) {
             // Exit on error.
             log.error("Error reading manifest: "+filenameOrURI);
+            log.error(ex.getMessage());
             System.exit(1);
             throw ex;
         } catch (RuntimeException ex) {

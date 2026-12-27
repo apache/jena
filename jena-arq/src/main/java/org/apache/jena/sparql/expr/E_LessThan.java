@@ -33,6 +33,8 @@ public class E_LessThan extends ExprFunction2 {
 
     @Override
     public NodeValue eval(NodeValue x, NodeValue y) {
+        if ( NodeValue.isNaN(x) || NodeValue.isNaN(y) )
+            return NodeValue.FALSE;
         int r = NodeValue.compare(x, y);
         return NodeValue.booleanReturn(r == Expr.CMP_LESS);
     }

@@ -43,9 +43,9 @@ public class QueryExceptionHTTP extends QueryException
     public static final int NoServer = -404;
 
     public static QueryExceptionHTTP rewrap(HttpException httpEx) {
-        // The historical contract of HTTP Queries has been to throw QueryExceptionHTTP however using the standard
-        // ARQ machinery we use these days means the internal HTTP errors come back as HttpException
-        // Therefore we need to wrap appropriately
+        // The historical contract of HTTP Queries has been to throw QueryExceptionHTTP. However using the standard
+        // ARQ machinery we use these days means the internal HTTP errors come back as HttpException.
+        // Therefore we need to convert to QueryExceptionHTTP.
         int responseCode = httpEx.getStatusCode();
         if (responseCode > 0) {
             // It was an actual HTTP error
@@ -63,9 +63,7 @@ public class QueryExceptionHTTP extends QueryException
         }
     }
 
-    /** @deprecated Use {@link #rewrap(HttpException)} */
-    @Deprecated
-    public QueryExceptionHTTP(int responseCode, String messageBody, final HttpException ex) {
+    private QueryExceptionHTTP(int responseCode, String messageBody, final HttpException ex) {
         super(ex.getMessage(), ex.getCause());
         this.statusCode = responseCode;
         this.statusLine = ex.getStatusLine();

@@ -33,62 +33,60 @@ import org.apache.jena.sparql.function.FunctionEnv;
 public class AggSum  extends AggregatorBase
 {
     // ---- SUM(expr)
-    private static final NodeValue noValuesToSum = NodeValue.nvZERO; 
+    private static final NodeValue noValuesToSum = NodeValue.nvZERO;
 
-    public AggSum(Expr expr) { super("SUM", false, expr); } 
+    public AggSum(Expr expr) { super("SUM", false, expr); }
     @Override
     public Aggregator copy(ExprList exprs) { return new AggSum(exprs.get(0)); }
 
     @Override
-    public Accumulator createAccumulator()
-    { 
+    public Accumulator createAccumulator() {
         return new AccSum(getExpr());
     }
 
     @Override
-    public Node getValueEmpty() { return NodeValue.toNode(noValuesToSum); } 
+    public Node getValueEmpty() { return NodeValue.toNode(noValuesToSum); }
 
     @Override
     public int hashCode()   { return HC_AggSum ^ getExpr().hashCode(); }
-    
+
     @Override
     public boolean equals(Aggregator other, boolean bySyntax) {
         if ( other == null ) return false;
-        if ( this == other ) return true; 
+        if ( this == other ) return true;
         if ( ! ( other instanceof AggSum ) )
             return false;
         AggSum agg = (AggSum)other;
         return getExpr().equals(agg.getExpr(), bySyntax);
-    } 
+    }
 
     // ---- Accumulator
-    private static class AccSum extends AccumulatorExpr
-    {
-        // Non-empty case but still can be nothing because the expression may be undefined.
+    private static class AccSum extends AccumulatorExpr {
+        // Non-empty case but still can be nothing because the expression may be
+        // undefined.
         private NodeValue total = null;
 
-        public AccSum(Expr expr) { super(expr, false); }
+        public AccSum(Expr expr) {
+            super(expr, false);
+        }
 
         @Override
-        protected void accumulate(NodeValue nv, Binding binding, FunctionEnv functionEnv)
-        {
-            if ( nv.isNumber() )
-            {
+        protected void accumulate(NodeValue nv, Binding binding, FunctionEnv functionEnv) {
+            if ( nv.isNumber() ) {
                 if ( total == null )
                     total = nv;
                 else
                     total = XSDFuncOp.numAdd(nv, total);
-            }
-            else
-                throw new ExprEvalException("Not a number: "+nv);
+            } else
+                throw new ExprEvalException("Not a number: " + nv);
         }
 
         @Override
-        protected void accumulateError(Binding binding, FunctionEnv functionEnv)
-        {}
+        protected void accumulateError(Binding binding, FunctionEnv functionEnv) {}
 
         @Override
-        public NodeValue getAccValue()
-        { return total; }
+        public NodeValue getAccValue() {
+            return total;
+        }
     }
 }

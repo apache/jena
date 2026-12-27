@@ -30,21 +30,18 @@ import org.apache.jena.sparql.function.FunctionEnv;
 abstract class AggMaxBase extends AggregatorBase
 {
     // ---- MAX(expr) and MAX(DISTINCT expr)
-    protected AggMaxBase(Expr expr, boolean isDistinct) { super("MAX", isDistinct, expr); } 
+    protected AggMaxBase(Expr expr, boolean isDistinct) { super("MAX", isDistinct, expr); }
 
     @Override
-    public
-    final Accumulator createAccumulator()
-    { 
+    public final Accumulator createAccumulator() {
         return new AccMax(getExpr());
     }
 
     @Override
-    public final Node getValueEmpty()     { return null; } 
+    public final Node getValueEmpty()     { return null; }
 
     // ---- Accumulator
-    private static class AccMax extends AccumulatorExpr
-    {
+    private static class AccMax extends AccumulatorExpr {
         // Non-empty case but still can be nothing because the expression may be undefined.
         private NodeValue maxSoFar = null;
 
@@ -53,12 +50,11 @@ abstract class AggMaxBase extends AggregatorBase
         static final boolean DEBUG = false;
 
         @Override
-        public void accumulate(NodeValue nv, Binding binding, FunctionEnv functionEnv)
-        { 
-            if ( maxSoFar == null )
-            {
+        public void accumulate(NodeValue nv, Binding binding, FunctionEnv functionEnv) {
+            if ( maxSoFar == null ) {
                 maxSoFar = nv;
-                if ( DEBUG ) System.out.println("max: init : "+nv);
+                if ( DEBUG )
+                    System.out.println("max: init : " + nv);
                 return;
             }
 
@@ -66,7 +62,8 @@ abstract class AggMaxBase extends AggregatorBase
             if ( x < 0 )
                 maxSoFar = nv;
 
-            if ( DEBUG ) System.out.println("max: "+nv+" ==> "+maxSoFar);
+            if ( DEBUG )
+                System.out.println("max: " + nv + " ==> " + maxSoFar);
         }
 
         @Override

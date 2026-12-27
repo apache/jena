@@ -245,15 +245,3 @@ MIT-Style License
 Copyright (c) 2014 Andrew O'Malley
 
 =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
-
-Jakarta JSON Processing (JSON-P)
-https://eclipse-ee4j.github.io/jsonp/
-
-is licensed under the Eclipse Public License 2.0.
-http://www.eclipse.org/legal/epl-2.0
-
-org.glassfish:jakarta.json
-is licensed under the Eclipse Public License 2.0.
-http://www.eclipse.org/legal/epl-2.0
-
-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=

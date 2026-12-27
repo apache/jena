@@ -23,11 +23,18 @@ package org.apache.jena.sparql.expr;
 
 import static org.apache.jena.sparql.expr.LibTestExpr.test;
 import static org.apache.jena.sparql.expr.LibTestExpr.testSSE;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
 
+import org.apache.jena.datatypes.xsd.XSDDatatype;
+import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.query.ARQ;
+import org.apache.jena.sparql.core.Var;
+import org.apache.jena.sparql.engine.binding.Binding;
+import org.apache.jena.sparql.engine.binding.BindingFactory;
+import org.apache.jena.sparql.util.ExprUtils;
 import org.apache.jena.sys.JenaSystem;
 
 public class TestExpressions4 {
@@ -50,6 +57,15 @@ public class TestExpressions4 {
     @Test public void adjust_fn_3() {
         // ARQ addition
         test("afn:adjust-to-timezone(xsd:date('2022-12-21'), '-PT10H'^^xsd:duration)", "'2022-12-21-10:00'^^xsd:date");
+    }
+
+    // GH-4545: Check copySubstitute
+    @Test public void adjust_fn_4() {
+        Expr e = ExprUtils.parse("ADJUST(?t, \"PT0S\"^^<http://www.w3.org/2001/XMLSchema#dayTimeDuration>)");
+        Binding b = BindingFactory.binding(Var.alloc("t"),
+                                           NodeFactory.createLiteralDT("2026-11-01T09:00:00+01:00", XSDDatatype.XSDdateTime));
+        Expr e2 = e.copySubstitute(b);
+        assertNotNull(e2);
     }
 
     // Run in strict mode.

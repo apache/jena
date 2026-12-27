@@ -61,40 +61,50 @@ public class RDF {
         return ResourceFactory.createProperty(uri, local);
     }
 
-    public static final Resource    Alt             = resource("Alt");
-    public static final Resource    Bag             = resource("Bag");
-    public static final Resource    Property        = resource("Property");
-    public static final Resource    Seq             = resource("Seq");
+    public static final Resource    Alt             = Init.Alt();
+    public static final Resource    Bag             = Init.Bag();
+    public static final Resource    Property        = Init.Property();
     public static Property li(int i) {
         return property("_" + i);
     }
+    public static final Resource    Seq             = Init.Seq();
+    public static final Resource    Statement       = Init.Statement();
+    public static final Resource    List            = Init.List();
+    public static final Resource    nil             = Init.nil();
 
-    public static final Resource    Statement       = resource("Statement");
-    public static final Resource    List            = resource("List");
-    public static final Resource    nil             = resource("nil");
+    public static final Property    first           = Init.first();
+    public static final Property    rest            = Init.rest();
+    public static final Property    subject         = Init.subject();
+    public static final Property    predicate       = Init.predicate();
+    public static final Property    object          = Init.object();
+    public static final Property    type            = Init.type();
+    public static final Property    value           = Init.value();
+    public static final Property    reifies         = Init.reifies();
 
-    // rdfs:comment "A class representing a compound literal."
-    public static final Resource CompoundLiteral    = resource("CompoundLiteral");
+    public static final Resource    langString      = Init.langString();
 
-    public static final Property    first           = property("first");
-    public static final Property    rest            = property("rest");
-    public static final Property    subject         = property("subject");
-    public static final Property    predicate       = property("predicate");
-    public static final Property    object          = property("object");
-    public static final Property    type            = property("type");
-    public static final Property    value           = property("value");
-    public static final Property    reifies         = property("reifies");
-
-    // RDF 1.1 - the datatypes of language strings
-    public static final Resource    langString      = resource("langString");
-    // RDF 1.2 - the datatypes of language strings with base direction
-    public static final Resource    dirLangString   = resource("dirLangString");
-    // rdf:XMLLiteral
-    public static final Resource    xmlLiteral      = resource("XMLLiteral");
-    // RDF 1.2 - rdf:JSON
-    public static final Resource    JSON            = resource("JSON");
+    // Casses
     // RDF 1.1 - rdf:HTML
-    public static final Resource    HTML            = resource("HTML");
+    public static final Resource    HTML            = Init.HTML();
+    // rdf:XMLLiteral
+    public static final Resource    xmlLiteral      = Init.xmlLiteral();
+    //  // RDF 1.2 - rdf:JSON
+    public static final Resource    JSON            = Init.JSON();
+
+    // Datatypes
+    // RDF 1.1 - rdf:HTML datatype
+    public static final RDFDatatype dtRDFHTML       = Init.dtRDFHTML();
+    // RDF 1.1 - the datatypes of language strings
+    public static final RDFDatatype dtLangString    = Init.dtLangString();
+    // RDF 1.2 - the datatypes of language strings with base direction
+    public static final RDFDatatype dtDirLangString = Init.dtDirLangString();
+    // rdf:XMLLiteral
+    public static final RDFDatatype dtXMLLiteral    = Init.dtXMLLiteral();
+    // RDF 1.2 - rdf:JSON datatype
+    public static final RDFDatatype dtRDFJSON       = Init.dtRDFJSON();
+
+    // JSON-LD: rdfs:comment "A class representing a compound literal."
+    public static final Resource CompoundLiteral    = Init.CompoundLiteral();
 
     /**
      * This property is used explicitly in facet restrictions.
@@ -103,7 +113,7 @@ public class RDF {
      *
      * @see <a href="https://www.w3.org/TR/rdf-plain-literal">rdf:PlainLiteral: A Datatype for RDF Plain Literals (Second Edition)</a>
      */
-    public static final Resource    PlainLiteral    = resource("PlainLiteral");
+    public static final Resource    PlainLiteral    = Init.PlainLiteral();
 
     /**
      * This property is used in facet restrictions.
@@ -111,27 +121,60 @@ public class RDF {
      *
      * @see <a href="https://www.w3.org/TR/rdf-plain-literal/#langRange">rdf:langRange</a>
      */
-    public static final Property    langRange       = property("langRange");
+    public static final Property    langRange       = Init.langRange();
 
     // rdfs:comment "The language component of a CompoundLiteral."
-    public static final Property    language        = property("language");
+    public static final Property    language        = Init.language();
 
     // rdfs:comment "The base direction component of a CompoundLiteral."
-    public static final Property    direction       = property("direction");
+    public static final Property    direction       = Init.direction();
 
-    // The constant "ltr" (left to right)
-    public static final String dirLTR               = TextDirection.LTR.direction();
-    // The constant "rtl" (right to left)
-    public static final String dirRTL               = TextDirection.RTL.direction();
+    /**
+     * RDF constants as functions or access to known compile time constants.
+     * This ensures the RDF class can initialize safely.
+     */
+    private static class Init {
+        static Resource Alt()                { return resource( "Alt" ); }
+        static Resource Bag()                { return resource( "Bag" ); }
 
-    public static final RDFDatatype dtLangString    = RDFLangString.rdfLangString;
-    public static final RDFDatatype dtDirLangString = RDFDirLangString.rdfDirLangString;
-    public static final RDFDatatype dtXMLLiteral    = XMLLiteralType.rdfXMLLiteral;
-    // Added to the RDF namespace December 2019
-    // https://lists.w3.org/Archives/Public/semantic-web/2019Dec/0027.html
-    // rdfs:comment "The datatype of RDF literals storing JSON content."
-    public static final RDFDatatype dtRDFJSON       = RDFjson.rdfJSON;
-    public static final RDFDatatype dtRDFHTML       = RDFhtml.rdfHTML;
+        static Resource Property()           { return resource( "Property" ); }
+        static Resource Seq()                { return resource( "Seq" ); }
+        static Resource Statement()          { return resource( "Statement" ); }
+        static Resource List()               { return resource( "List" ); }
+        static Resource nil()                { return resource( "nil" ); }
+        static Resource PlainLiteral()       { return resource("PlainLiteral"); }
+        static Property first()              { return property( "first" ); }
+        static Property rest()               { return property( "rest" ); }
+        static Property subject()            { return property( "subject" ); }
+        static Property predicate()          { return property( "predicate" ); }
+        static Property object()             { return property( "object" ); }
+        static Property type()               { return property( "type" ); }
+        static Property value()              { return property( "value" ); }
+        static Property reifies()            { return property("reifies"); }
+        static Property langRange()          { return property( "langRange" ); }
+
+        static Resource langString()         { return ResourceFactory.createResource(dtLangString().getURI()); }
+        static Resource dirLangString()      { return ResourceFactory.createResource(dtDirLangString().getURI()); }
+
+        // The constant "ltr" (left to right)
+        static String dirLTR()               { return TextDirection.LTR.direction(); }
+        // The constant "rtl" (right to left)
+        static String dirRTL()               { return TextDirection.RTL.direction(); }
+
+        static Resource HTML()               { return ResourceFactory.createResource(dtRDFHTML().getURI()); }
+        static Resource xmlLiteral()         { return ResourceFactory.createResource(dtXMLLiteral().getURI()); }
+        static Resource JSON()               { return ResourceFactory.createResource(dtRDFJSON().getURI()) ; }
+
+        static Resource CompoundLiteral()    { return resource( "CompoundLiteral" ); }
+        static Property language()           { return property( "language" ); }
+        static Property direction()          { return property( "direction" ); }
+
+        static RDFDatatype dtLangString()    { return RDFLangString.rdfLangString; }
+        static RDFDatatype dtDirLangString() { return RDFDirLangString.rdfDirLangString; }
+        static RDFDatatype dtXMLLiteral()    { return XMLLiteralType.rdfXMLLiteral; }
+        static RDFDatatype dtRDFJSON()       { return RDFjson.rdfJSON; }
+        static RDFDatatype dtRDFHTML()       { return RDFhtml.rdfHTML; }
+    }
 
     /**
      * The main items of RDF vocabulary, but at the Node level, parked inside a nested
@@ -140,33 +183,33 @@ public class RDF {
     @SuppressWarnings("hiding")
     public static final class Nodes
     {
-        public static final Node Alt            = RDF.Alt.asNode();
-        public static final Node Bag            = RDF.Bag.asNode();
-        public static final Node Property       = RDF.Property.asNode();
-        public static final Node Seq            = RDF.Seq.asNode();
+        public static final Node Alt            = Init.Alt().asNode();
+        public static final Node Bag            = Init.Bag().asNode();
+        public static final Node Property       = Init.Property().asNode();
+        public static final Node Seq            = Init.Seq().asNode();
         public static Node li(int i)            { return RDF.li(i).asNode(); }
-        public static final Node Statement      = RDF.Statement.asNode();
-        public static final Node List           = RDF.List.asNode();
-        public static final Node nil            = RDF.nil.asNode();
-        public static final Node CompoundLiteral = RDF.CompoundLiteral.asNode();
-        public static final Node first          = RDF.first.asNode();
-        public static final Node rest           = RDF.rest.asNode();
-        public static final Node subject        = RDF.subject.asNode();
-        public static final Node predicate      = RDF.predicate.asNode();
-        public static final Node object         = RDF.object.asNode();
-        public static final Node type           = RDF.type.asNode();
-        public static final Node value          = RDF.value.asNode();
-        public static final Node langString     = RDF.langString.asNode();
-        public static final Node dirLangString  = RDF.dirLangString.asNode();
-        public static final Node xmlLiteral     = RDF.xmlLiteral.asNode();
-        public static final Node HTML           = RDF.HTML.asNode();
+        public static final Node Statement      = Init.Statement().asNode();
+        public static final Node List           = Init.List().asNode();
+        public static final Node nil            = Init.nil().asNode();
+        public static final Node CompoundLiteral = Init.CompoundLiteral().asNode();
+        public static final Node first          = Init.first().asNode();
+        public static final Node rest           = Init.rest().asNode();
+        public static final Node subject        = Init.subject().asNode();
+        public static final Node predicate      = Init.predicate().asNode();
+        public static final Node object         = Init.object().asNode();
+        public static final Node type           = Init.type().asNode();
+        public static final Node value          = Init.value().asNode();
+        public static final Node langString     = Init.langString().asNode();
+        public static final Node dirLangString  = Init.dirLangString().asNode();
+        public static final Node xmlLiteral     = Init.xmlLiteral().asNode();
+        public static final Node HTML           = Init.HTML().asNode();
         // Added to the RDF namespace December 2019
         // https://lists.w3.org/Archives/Public/semantic-web/2019Dec/0027.html
-        public static final Node JSON           = RDF.JSON.asNode();
-        public static final Node langRange      = RDF.langRange.asNode();
-        public static final Node language       = RDF.language.asNode();
-        public static final Node direction      = RDF.direction.asNode();
-        public static final Node PlainLiteral   = RDF.PlainLiteral.asNode();
-        public static final Node reifies        = RDF.reifies.asNode();
+        public static final Node JSON           = Init.JSON().asNode();
+        public static final Node langRange      = Init.langRange().asNode();
+        public static final Node language       = Init.language().asNode();
+        public static final Node direction      = Init.direction().asNode();
+        public static final Node PlainLiteral   = Init.PlainLiteral().asNode();
+        public static final Node reifies        = Init.reifies().asNode();
     }
 }

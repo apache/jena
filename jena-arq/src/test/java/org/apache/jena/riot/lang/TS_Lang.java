@@ -40,6 +40,7 @@ import org.apache.jena.atlas.legacy.BaseTest2;
     , TestLangNTriples.class
     , TestLangNQuads.class
     , TestLangTurtle.class
+    , TestTurtleJCCParseErrors.class
     , TestLangTrig.class
     , TestLangRdfJson.class
 

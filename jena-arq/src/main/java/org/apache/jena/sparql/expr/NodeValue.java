@@ -412,6 +412,24 @@ public abstract class NodeValue extends ExprNode
     }
 
     /**
+     * Return true if the two NodeValues are known to be the same value. Return false
+     * if known to be different values, else throw ExprEvalException
+     * op:numeric-equals rules. NaN is not equal to NaN
+     */
+    public static boolean equalsByValue(NodeValue nv1, NodeValue nv2) {
+        return NVCompare.equalsByValue(nv1, nv2);
+    }
+
+    /**
+     * Return true if the two NodeValues are known to be the same value. Return false
+     * if known to be different values, else throw ExprEvalException
+     * !op:numeric-equals rules. NaN != NaN is true.
+     */
+    public static boolean notEqualsByValue(NodeValue nv1, NodeValue nv2) {
+        return ! equalsByValue(nv1, nv2);
+    }
+
+    /**
      * Return true if the two Nodes are known to be different, return false if the
      * two Nodes are known to be the same, else throw ExprEvalException
      */
@@ -431,14 +449,13 @@ public abstract class NodeValue extends ExprNode
     // compare
 
     /** Compare by value (and only value) if possible.
-     *  Supports &lt;, &lt;=, &gt;, &gt;= but not = nor != (which are sameValueAs and notSameValueAs)
+     *  Supports &lt;, &lt;=, &gt;, &gt;=,  but not = nor != (which are sameValueAs and notSameValueAs)
      * @param nv1
      * @param nv2
      * @return Expr.CMP_LESS(-1), Expr.CMP_EQUAL(0) or Expr.CMP_GREATER(+1)
      * @throws ExprNotComparableException for Expr.CMP_INDETERMINATE(+2)
      */
     public static int compare(NodeValue nv1, NodeValue nv2) {
-        //return NodeValueCompare.compare(nv1, nv2);
         int x = NVCompare.compareByValue(nv1, nv2);
         if ( x == Expr.CMP_INDETERMINATE || x == Expr.CMP_UNEQUAL )
             throw new ExprNotComparableException(null);
@@ -461,19 +478,24 @@ public abstract class NodeValue extends ExprNode
     // ----------------------------------------------------------------
     // ---- Node operations
 
-    public static Node toNode(NodeValue nv)
-    {
+    /**
+     * Return the RDFterm for the NodeValue; return null for a null argument.
+     */
+    public static Node toNode(NodeValue nv) {
         if ( nv == null )
             return null;
         return nv.asNode();
     }
 
-    public final Node asNode()
-    {
+    /**
+     * Return the RDFterm for the NodeValue; create the node if necessary.
+     */
+    public final Node asNode() {
         if ( node == null )
             node = makeNode();
         return node;
     }
+
     protected abstract Node makeNode();
 
     /** getNode - return the node form - may be null (use .asNode() to force to a node) */
@@ -492,7 +514,7 @@ public abstract class NodeValue extends ExprNode
 
     public boolean isBoolean()      { return false; }
     public boolean isString()       { return false; }
-    public boolean isLangString()   { return false; }  // xsd:rdfLangString and rdf:dirLangString
+    public boolean isLangString()   { return false; }  // rdf:langString and rdf:dirLangString
     public boolean isSortKey()      { return false; }
 
     public boolean isNumber()       { return false; }
@@ -526,6 +548,19 @@ public abstract class NodeValue extends ExprNode
     public BigDecimal  getDecimal()     { raise(new ExprEvalTypeException("Not a decimal: "+this)); return null; }
     public float       getFloat()       { raise(new ExprEvalTypeException("Not a float: "+this)); return Float.NaN; }
     public double      getDouble()      { raise(new ExprEvalTypeException("Not a double: "+this)); return Double.NaN; }
+
+    /**
+     * Whether the value is a float or double NaN.
+     * Returns false for anything not a double or float.
+     */
+    public static boolean isNaN(NodeValue nv) {
+        if ( nv.isDouble() )
+            return Double.isNaN(nv.getDouble());
+        if ( nv.isFloat() )
+            return Float.isNaN(nv.getFloat());
+        return false;
+    }
+
     // Value representation for all date and time values.
     public XMLGregorianCalendar getDateTime()    { raise(new ExprEvalTypeException("No DateTime value: "+this)); return null; }
     public Duration    getDuration() { raise(new ExprEvalTypeException("Not a duration: "+this)); return null; }

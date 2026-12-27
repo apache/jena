@@ -21,13 +21,13 @@
 
 package org.apache.jena.riot.system.jsonld;
 
+import java.util.Collection;
+
 import com.apicatalog.jsonld.JsonLd;
-import com.apicatalog.jsonld.JsonLdError;
-import com.apicatalog.jsonld.JsonLdOptions;
-import com.apicatalog.jsonld.JsonLdVersion;
-import com.apicatalog.jsonld.serialization.QuadsToJsonld;
-import com.apicatalog.rdf.api.RdfConsumerException;
-import jakarta.json.JsonArray;
+import com.apicatalog.jsonld.JsonLdException;
+import com.apicatalog.jsonld.Options;
+import com.apicatalog.jsonld.fromrdf.QuadsToJsonLd;
+
 import org.apache.jena.graph.Node;
 import org.apache.jena.shared.JenaException;
 import org.apache.jena.sparql.core.DatasetGraph;
@@ -40,24 +40,27 @@ public class JenaToTitanium {
         JenaTitaniumException(String msg, Throwable cause)   { super(msg, cause) ; }
     }
 
-    /** Translates a Jena {@link DatasetGraph} to a JSON-LD document **/
-    public static JsonArray convert(DatasetGraph dataset, JsonLdOptions opts) throws JsonLdError {
-        QuadsToJsonld consumer = JsonLd.fromRdf()
-                .options(opts)
-                .mode(JsonLdVersion.V1_1);
+    /**
+     * Translates a Jena {@link DatasetGraph} to a JSON-LD document in expanded form.
+     * <p>
+     * The result is the representation used by Titanium JSON-LD: a {@code Collection}
+     * of JSON objects, each a {@code Map}.
+     * </p>
+     **/
+    public static Collection<?> convert(DatasetGraph dataset, Options opts) throws JsonLdException {
+        QuadsToJsonLd consumer = JsonLd.fromRdf(opts)
+                .mode(JsonLd.Version.V1_1);
         dataset.stream().forEach( quad->{
             String s = resource(quad.getSubject());
             String p = resource(quad.getPredicate());
             String g = resourceGraphName(quad.getGraph());
             Node obj = quad.getObject();
 
+            // Titanium 2.x: quad() is void and does not throw; a literal parsing
+            // failure is recorded and retrieved with error(), checked below.
             if ( obj.isURI() || obj.isBlank() ) {
                 String o = resource(obj);
-                try {
-                    consumer.quad(s, p, o, null, null, null, g);
-                } catch (RdfConsumerException ex) {
-                    throw new JenaTitaniumException("Exception while translating to JSON-LD", ex);
-                }
+                consumer.quad(s, p, o, null, null, null, g);
             } else if ( obj.isLiteral() ) {
                 String lex = obj.getLiteralLexicalForm();
                 String datatype = obj.getLiteralDatatypeURI();
@@ -67,17 +70,17 @@ public class JenaToTitanium {
                 String dir = null;
                 if ( obj.getLiteralBaseDirection() != null )
                     dir = obj.getLiteralBaseDirection().toString();
-                try {
-                    consumer.quad(s, p, lex, datatype, lang, dir, g);
-                } catch (RdfConsumerException ex) {
-                    throw new JenaTitaniumException("Exception while translating to JSON-LD", ex);
-                }
+                consumer.quad(s, p, lex, datatype, lang, dir, g);
             } else if  ( obj.isTripleTerm() ) {
                 throw new JenaTitaniumException("Triple terms not supported for JSON-LD");
             } else {
                 throw new JenaTitaniumException("Encountered unexpected term: "+obj);
             }
         });
+
+        JsonLdException error = consumer.error();
+        if ( error != null )
+            throw new JenaTitaniumException("Exception while translating to JSON-LD", error);
 
         return consumer.toJsonLd();
     }

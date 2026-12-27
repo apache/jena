@@ -79,7 +79,65 @@ public class TestExpressions2
     @Test public void gregorian_cmp_03()        { eval("'1999'^^xsd:gYear < '2001+01:00'^^xsd:gYear", true); }
     @Test public void gregorian_cmp_04()        { assertThrows(ExprEvalException.class, ()-> eval("'1999'^^xsd:gYear < '1999+05:00'^^xsd:gYear") ); }
 
+    // GH-4235: numeric comparison with NaN.
+    // XPath: every ordering comparison involving NaN is false; "=" is false and "!=" is true.
+    @Test public void nan_cmp_01()              { eval("'NaN'^^xsd:double > 1e0", false); }
+    @Test public void nan_cmp_02()              { eval("'NaN'^^xsd:double < 1e0", false); }
+    @Test public void nan_cmp_03()              { eval("1e0 >= 'NaN'^^xsd:double", false); }
+    @Test public void nan_cmp_04()              { eval("1 <= 'NaN'^^xsd:float", false); }
+    @Test public void nan_cmp_05()              { eval("'NaN'^^xsd:double >= 'NaN'^^xsd:double", false); }
+    @Test public void nan_cmp_06()              { eval("'NaN'^^xsd:float < 'NaN'^^xsd:double", false); }
+
+    @Test public void nan_cmp_07()              { eval("'NaN'^^xsd:double = 'NaN'^^xsd:double", false); }
+    @Test public void nan_cmp_08()              { eval("'NaN'^^xsd:double = 'NaN'^^xsd:float", false); }
+    @Test public void nan_cmp_09()              { eval("'NaN'^^xsd:double != 'NaN'^^xsd:double", true); }
+
+    @Test public void nan_samevalue_1()         { eval("SAMEVALUE('NaN'^^xsd:double, 'NaN'^^xsd:double)", true); }
+    @Test public void nan_samevalue_2()         { eval("SAMEVALUE('NaN'^^xsd:double, 'NaN'^^xsd:float)", true); }
+
+    @Test public void nan_cmp_20()              { eval("'NaN'^^xsd:double != 1e0", true); }
+    @Test public void nan_cmp_21()              { eval("'NaN'^^xsd:double > 1e0", false); }
+    @Test public void nan_cmp_22()              { eval("'NaN'^^xsd:double < 1e0", false); }
+    @Test public void nan_cmp_23()              { eval("1e0 < 'NaN'^^xsd:double", false); }
+    @Test public void nan_cmp_24()              { eval("1e0 > 'NaN'^^xsd:double", false); }
+    @Test public void nan_cmp_25()              { eval("'NaN'^^xsd:double >= 1e0", false); }
+    @Test public void nan_cmp_26()              { eval("'NaN'^^xsd:double <= 1e0", false); }
+    @Test public void nan_cmp_27()              { eval("1e0 <= 'NaN'^^xsd:double", false); }
+    @Test public void nan_cmp_28()              { eval("1e0 >= 'NaN'^^xsd:double", false); }
+    @Test public void nan_cmp_29()              { eval("'NaN'^^xsd:double < 'abc'", false); }
+
+    @Test public void nan_cmp_30()              { eval("'NaN'^^xsd:float != 1e0", true); }
+    @Test public void nan_cmp_31()              { eval("'NaN'^^xsd:float > 1e0", false); }
+    @Test public void nan_cmp_32()              { eval("'NaN'^^xsd:float < 1e0", false); }
+    @Test public void nan_cmp_33()              { eval("1e0 < 'NaN'^^xsd:float", false); }
+    @Test public void nan_cmp_34()              { eval("1e0 > 'NaN'^^xsd:float", false); }
+    @Test public void nan_cmp_35()              { eval("'NaN'^^xsd:float >= 1e0", false); }
+    @Test public void nan_cmp_36()              { eval("'NaN'^^xsd:float <= 1e0", false); }
+    @Test public void nan_cmp_37()              { eval("1e0 <= 'NaN'^^xsd:float", false); }
+    @Test public void nan_cmp_38()              { eval("1e0 >= 'NaN'^^xsd:float", false); }
+    @Test public void nan_cmp_39()              { eval("'NaN'^^xsd:float < 'abc'", false); }
+
+    @Test public void nan_cmp_40()              { eval("'NaN'^^xsd:double > 'NaN'^^xsd:float", false); }
+    @Test public void nan_cmp_41()              { eval("'NaN'^^xsd:double < 'NaN'^^xsd:float", false); }
+
     @Test public void gregorian_cast_01()       { eval("xsd:gYear('2010-03-22'^^xsd:date) = '2010'^^xsd:gYear", true ); }
+
+    // GH-4297: Signed zero compares equal by value for float, double, and promoted numbers.
+    @Test public void signed_zero_01()          { eval("'0e0'^^xsd:double = '-0e0'^^xsd:double", true); }
+    @Test public void signed_zero_02()          { eval("'-0e0'^^xsd:double != '0e0'^^xsd:double", false); }
+    @Test public void signed_zero_03()          { eval("'-0e0'^^xsd:double < '0e0'^^xsd:double", false); }
+    @Test public void signed_zero_04()          { eval("'0e0'^^xsd:double > '-0e0'^^xsd:double", false); }
+    @Test public void signed_zero_05()          { eval("'-0e0'^^xsd:double <= '0e0'^^xsd:double", true); }
+    @Test public void signed_zero_06()          { eval("'0e0'^^xsd:double >= '-0e0'^^xsd:double", true); }
+    @Test public void signed_zero_07()          { eval("'-0'^^xsd:float = '0'^^xsd:float", true); }
+    @Test public void signed_zero_08()          { eval("'-0'^^xsd:float < '0'^^xsd:float", false); }
+    @Test public void signed_zero_09()          { eval("'-0'^^xsd:float = '0e0'^^xsd:double", true); }
+    @Test public void signed_zero_10()          { eval("'-0'^^xsd:float = 0", true); }
+    @Test public void signed_zero_11()          { eval("'-0e0'^^xsd:double = 0.0", true); }
+    @Test public void signed_zero_12()          { eval("'0e0'^^xsd:double IN ('-0e0'^^xsd:double)", true); }
+    @Test public void signed_zero_13()          { eval("'-1e0'^^xsd:double < '0e0'^^xsd:double", true); }
+    @Test public void signed_zero_14()          { eval("'1e0'^^xsd:double > '-0e0'^^xsd:double", true); }
+    @Test public void signed_zero_15()          { eval("'INF'^^xsd:double > '-0e0'^^xsd:double", true); }
 
     @Test public void coalesce_01()             { assertThrows(ExprEvalException.class, ()-> eval("COALESCE()") ); }
     @Test public void coalesce_02()             { eval("COALESCE(1) = 1", true); }
@@ -259,6 +317,13 @@ public class TestExpressions2
     @Test public void xsd_cast_12()             { assertThrows(ExprEvalException.class, ()-> eval("xsd:double(' 1.0e0')") ); }
     @Test public void xsd_cast_13()             { assertThrows(ExprEvalException.class, ()-> eval("xsd:double(' 1.0e0')") ); }
 
+    @Test public void string_codepoint_order_01() {
+        String bmp = Character.toString(0xFFE0);
+        String astral = Character.toString(0x1D11E);
+        eval("'"+bmp+"' < '"+astral+"'", true);
+        eval("'"+bmp+"'^^xsd:string < '"+astral+"'^^xsd:string", true);
+    }
+
     // Dynamic Function Calls
     @Test public void dynamic_call_01()         { assertThrows(QueryParseException.class, ()-> eval("CALL()", false) ); }
     @Test public void dynamic_call_02()         { eval("CALL(xsd:double, '1') = 1"); }
@@ -276,7 +341,7 @@ public class TestExpressions2
     // It's easier to write tests that simply are expected to return true/false
     /*package*/ static void eval(String string, boolean result) {
         Expr expr = ExprUtils.parse(string);
-        NodeValue nv = expr.eval(null, LibTestExpr.createTest());
+        NodeValue nv = expr.eval(null, LibTestExpr.createTestEnv());
         boolean b = XSDFuncOp.effectiveBooleanValue(nv);
         assertEquals(result, b, ()->"Input="+string);
     }

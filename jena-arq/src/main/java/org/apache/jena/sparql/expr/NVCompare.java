@@ -25,6 +25,7 @@ import static org.apache.jena.sparql.expr.Expr.CMP_EQUAL;
 import static org.apache.jena.sparql.expr.Expr.CMP_GREATER;
 import static org.apache.jena.sparql.expr.Expr.CMP_INDETERMINATE;
 import static org.apache.jena.sparql.expr.Expr.CMP_LESS;
+import static org.apache.jena.sparql.expr.NodeValue.isNaN;
 
 import java.util.Objects;
 
@@ -52,27 +53,55 @@ class NVCompare {
 
     /**
      * Return true if the two NodeValues are known to be the same value return false
-     * if known to be different values, throw ExprEvalException otherwise
+     * if known to be different values, throw ExprEvalException otherwise.
+     * NB: NaNs are "sane value". op_numeric-equals makes them false.
+     * @see #equalsByValue(NodeValue, NodeValue)
      */
     public static boolean sameValueAs(NodeValue nv1, NodeValue nv2) {
         if ( nv1 == null || nv2 == null )
             throw new ARQInternalErrorException("Attempt to sameValueAs on a null");
 
-        ValueSpace compType = NodeValue.classifyValueOp(nv1, nv2);
-
         if ( nv1.equals(nv2) ) {
-            // Fast path - same RDF term => sameValue (except NaN).
-            if ( nv1.getNode() != null && nv2.getNode() != null && nv1.getNode().equals(nv2.asNode()) )
-                return sameExceptNaN(nv1, nv2);
+            return true;
         }
 
+        if ( isNaN(nv1) && isNaN(nv2) )
+            return true;
+
+        return valueEquals(nv1, nv2);
+    }
+
+    /**
+     * SPARQL SameValue(x,y)
+     * NaNs are the same point in the value space.
+     */
+    public static boolean sameValueFunction(NodeValue nv1, NodeValue nv2) {
+        if ( isNaN(nv1) && isNaN(nv2) )
+            return true;
+        return sameValueAs(nv1, nv2);
+    }
+
+    /**
+     * NaN's and not equal.
+     */
+    public static boolean equalsByValue(NodeValue nv1, NodeValue nv2) {
+        if ( isNaN(nv1) || isNaN(nv2) )
+            return false;
+        return valueEquals(nv1, nv2);
+    }
+
+    /**
+     * Are two NodeValue the equals by value (F&O rules)?
+     * NaNs are not equal.
+     */
+    private static boolean valueEquals(NodeValue nv1, NodeValue nv2) {
         // Special case - date/dateTime comparison is affected by timezones and may
         // be indeterminate based on the value of the dateTime/date.
-
+        ValueSpace compType = NodeValue.classifyValueOp(nv1, nv2);
         switch (compType) {
-            case VSPACE_NUM :
+            case VSPACE_NUM : {
                 return XSDFuncOp.compareNumeric(nv1, nv2) == CMP_EQUAL;
-
+            }
             case VSPACE_DATETIME :
             case VSPACE_DATE :
             case VSPACE_TIME : {
@@ -89,7 +118,7 @@ class NVCompare {
             }
 
             case VSPACE_STRING :
-                return XSDFuncOp.compareString(nv1, nv2) == CMP_EQUAL;
+                return nv1.getString().equals(nv2.getString());
             case VSPACE_BOOLEAN :
                 return XSDFuncOp.compareBoolean(nv1, nv2) == CMP_EQUAL;
 
@@ -175,15 +204,6 @@ class NVCompare {
         throw new ARQInternalErrorException("sameValueAs failure " + nv1 + " and " + nv2);
     }
 
-    // When nv1 and nv1 are known to be the sameTerm, including java ==
-    private static boolean sameExceptNaN(NodeValue nv1, NodeValue nv2) {
-        if ( nv1.isDouble() && Double.isNaN(nv1.getDouble()) )
-            return false;
-        if ( nv1.isFloat() && Float.isNaN(nv1.getFloat()) )
-            return false;
-        return true;
-    }
-
     /** Worker for sameAs. */
     private static boolean nSameValueAs(Node n1, Node n2) {
         NodeValue nv1 = NodeValue.makeNode(n1);
@@ -210,15 +230,24 @@ class NVCompare {
 
     // ==== Compare
 
+    /**
+     * Compare by value. This is the &gt;, &lt; &gt;= and &lt;= operators, not ordering/sorting.
+     * @see #compareAlways for sorting.
+     * @see #sameValueAs
+     */
     public static int compareByValue(NodeValue nv1, NodeValue nv2) {
-        return compareByValue$(nv1, nv2, false);
+        return compareByValue$(nv1, nv2);
     }
 
+    /**
+     * Compare by value. This not the binary operators &gt; and &lt;.
+     * See #compareByValue for operators
+     */
     public static int compareAlways(NodeValue nv1, NodeValue nv2) {
         return compareWithOrdering(nv1, nv2);
     }
 
-    static int compareByValue$(NodeValue nv1, NodeValue nv2, boolean sortOrderingCompare) {
+    static int compareByValue$(NodeValue nv1, NodeValue nv2) {
 //        Objects.requireNonNull(nv1);
 //        Objects.requireNonNull(nv2);
 
@@ -249,16 +278,12 @@ class NVCompare {
         {
             case VSPACE_UNDEF:
                 // Not value compatible.
-                if ( sortOrderingCompare )
-                    return NodeCmp.compareRDFTerms(nv1.asNode(), nv2.asNode());
                 raise(new ExprNotComparableException("Can't compare (incompatible value spaces) "+nv1+" and "+nv2));
                 throw new ARQInternalErrorException("NodeValue.raise returned");
 
             case VSPACE_DATETIME:
             case VSPACE_DATE:
             case VSPACE_TIME:
-                if ( sortOrderingCompare )
-                    return XSDFuncOp.compareDateTimeFO(nv1, nv2);
                 // Must be same URI
                 if ( nv1.getDatatypeURI().equals(nv2.getDatatypeURI()) )
                     // Indeterminate possible.
@@ -301,24 +326,27 @@ class NVCompare {
 
                 int x = StrUtils.strCompareIgnoreCase(node1.getLiteralLanguage(), node2.getLiteralLanguage());
                 if ( x != CMP_EQUAL ) {
-                    // Different lang tags
-                    if ( !sortOrderingCompare )
-                        raise(new ExprNotComparableException("Can't compare (different languages) " + nv1 + " and " + nv2));
-                    // Different lang tags - sorting
-                    return x;
+                    raise(new ExprNotComparableException("Can't compare (different languages) " + nv1 + " and " + nv2));
+                    throw new ARQInternalErrorException("Return from NVCompare.raise");
                 }
-
                 // same lang tag (case insensitive)
-                x = strcompare(node1.getLiteralLexicalForm(), node2.getLiteralLexicalForm());
+                // Check BaseDirection. If different,
+                if ( ! Objects.equals(node1.getLiteralBaseDirection(), node2.getLiteralBaseDirection()) ) {
+                    raise(new ExprNotComparableException("Can't compare (different base direction) " + nv1 + " and " + nv2));
+                    throw new ARQInternalErrorException("Return from NVCompare.raise");
+                }
+                // same lang tag (case insensitive) and same base direction.
+                x = XSDFuncOp.compareString(nv1, nv2);
                 if ( x != CMP_EQUAL )
                     return x;
                 // Same lexical forms, same lang tag by value
                 // Try to split by syntactic lang tags.
+                // Language tags are ASCII.
                 x = StrUtils.strCompare(node1.getLiteralLanguage(), node2.getLiteralLanguage());
                 // Maybe they are the same after all!
                 // Should be node.equals by now.
                 if ( x == CMP_EQUAL  && ! NodeFunctions.sameTerm(node1, node2) )
-                    throw new ARQInternalErrorException("Looks like the same (lang tags) but not node equals");
+                    throw new ARQInternalErrorException("Looks like the same term but not node equals");
                 return x;
             }
 
@@ -343,19 +371,19 @@ class NVCompare {
             case VSPACE_TRIPLE_TERM: {
                 Triple t1 = nv1.asNode().getTriple();
                 Triple t2 = nv2.asNode().getTriple();
-                int x = nCompare(t1.getSubject(), t2.getSubject(), sortOrderingCompare);
+                int x = nCompare(t1.getSubject(), t2.getSubject());
                 if ( x != CMP_EQUAL )
                     return x;
-                x = nCompare(t1.getPredicate(), t2.getPredicate(), sortOrderingCompare);
+                x = nCompare(t1.getPredicate(), t2.getPredicate());
                 if ( x != CMP_EQUAL )
                     return x;
-                return nCompare(t1.getObject(), t2.getObject(), sortOrderingCompare);
+                return nCompare(t1.getObject(), t2.getObject());
             }
 
             case VSPACE_BLANKNODE : {
                 String label1 = nv1.asNode().getBlankNodeLabel();
                 String label2 = nv2.asNode().getBlankNodeLabel();
-                int x = compareRepresentations(label1, label2, sortOrderingCompare);
+                int x = compareRepresentations(label1, label2);
                 if ( x != CMP_INDETERMINATE )
                     return x;
                 raise(new ExprNotComparableException("Can't compare blank nodes as values "+nv1+" and "+nv2));
@@ -364,7 +392,7 @@ class NVCompare {
             case VSPACE_URI : {
                 String uri1 = nv1.asNode().getURI();
                 String uri2 = nv2.asNode().getURI();
-                int x = compareRepresentations(uri1, uri2, sortOrderingCompare);
+                int x = compareRepresentations(uri1, uri2);
                 if ( x != CMP_INDETERMINATE )
                     return x;
                 raise(new ExprNotComparableException("Can't compare URIs as values "+nv1+" and "+nv2));
@@ -372,7 +400,7 @@ class NVCompare {
             case VSPACE_VARIABLE : {
                 String name1 = nv1.asNode().getName();
                 String name2 = nv2.asNode().getName();
-                int x = compareRepresentations(name1, name2, sortOrderingCompare);
+                int x = compareRepresentations(name1, name2);
                 if ( x != CMP_INDETERMINATE )
                     return x;
                 raise(new ExprNotComparableException("Can't compare valiables as values "+nv1+" and "+nv2));
@@ -382,7 +410,7 @@ class NVCompare {
                 final LiteralLabel lit1 = nv1.asNode().getLiteral();
                 final LiteralLabel lit2 = nv2.asNode().getLiteral();
                 try {
-                    return CompositeDatatypeList.compare(lit1, lit2, sortOrderingCompare);
+                    return CompositeDatatypeList.compare(lit1, lit2, false);
                 }
                 catch( final ExprNotComparableException e ) {
                     raise(e);
@@ -393,7 +421,7 @@ class NVCompare {
                 final LiteralLabel lit1 = nv1.asNode().getLiteral();
                 final LiteralLabel lit2 = nv2.asNode().getLiteral();
                 try {
-                    return CompositeDatatypeMap.compare(lit1, lit2, sortOrderingCompare);
+                    return CompositeDatatypeMap.compare(lit1, lit2, false);
                 }
                 catch( final ExprNotComparableException e ) {
                     raise(e);
@@ -407,10 +435,6 @@ class NVCompare {
                 // Two unknown literals can be equal.
                 if ( NodeFunctions.sameTerm(node1, node2) )
                     return CMP_EQUAL;
-
-                if ( sortOrderingCompare )
-                    return NodeCmp.compareRDFTerms(node1, node2);
-
                 raise(new ExprNotComparableException("Can't compare "+nv1+" and "+nv2));
                 throw new ARQInternalErrorException("NodeValue.raise returned");
             }
@@ -425,9 +449,8 @@ class NVCompare {
      * Compare: if values, only equals or not-equals;
      * If ordering, an arbitrary, consistent order.
      */
-    private static int compareRepresentations(String string1, String string2, boolean sortOrderingCompare) {
-        if ( sortOrderingCompare )
-            return strcompare(string1, string2);
+    private static int compareRepresentations(String string1, String string2) {
+        // Not for sorting.
         if ( string1.equals(string2) )
             return Expr.CMP_EQUAL;
         return Expr.CMP_UNEQUAL;
@@ -514,27 +537,11 @@ class NVCompare {
     }
 
     /** Worker for compare. */
-    private static int nCompare(Node n1, Node n2, boolean sortOrderingCompare) {
+    private static int nCompare(Node n1, Node n2) {
         if ( n1.equals(n2) )
             return CMP_EQUAL;
         NodeValue nv1 = NodeValue.makeNode(n1);
         NodeValue nv2 = NodeValue.makeNode(n2);
-        if ( sortOrderingCompare )
-            return compareWithOrdering(nv1, nv2);
-        else
-            return compareByValue(nv1, nv2);
-    }
-
-    private static int strcompare(String string1, String string2) {
-        // StrUtils.strCompare(string1, string2);
-        return result(string1.compareTo(string2));
-    }
-
-    /**
-     * Return of comparision - always -1,0 or +1
-     */
-    private static int result(int x) {
-        return ( x == 0 ) ? Expr.CMP_EQUAL
-            : ( ( x > 0 ) ? Expr.CMP_GREATER : Expr.CMP_LESS );
+        return compareByValue(nv1, nv2);
     }
 }

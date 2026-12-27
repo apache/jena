@@ -141,7 +141,7 @@ public class HttpException extends RuntimeException {
 
     /** @deprecated Use {@link HttpException#builder()} */
     @Deprecated(forRemoval = true)
-    public HttpException(int statusCode, String statusLine) {
+    private HttpException(int statusCode, String statusLine) {
         this(statusCode, statusLine, null, null, null);
     }
 

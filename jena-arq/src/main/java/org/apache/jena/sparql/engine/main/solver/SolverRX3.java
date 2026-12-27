@@ -97,6 +97,19 @@ public class SolverRX3 {
         return r ? bb.build() : null;
     }
 
+    /**
+     * Match a data term against a pattern node which may be a triple term with variables.
+     * Return the extended binding when it matches null for "no match".
+     * <p>
+     * The pattern node may be a concrete RDF term, a variable, or a triple term
+     * with variables, in which case the nested variables are bound by the match.
+     */
+    public static Binding matchNode(Binding input, Node nData, Node nPattern) {
+        BindingBuilder bb = Binding.builder(input);
+        boolean r = match(bb, nData, nPattern);
+        return r ? bb.build() : null;
+    }
+
     /*package*/ static boolean bindTriple(BindingBuilder bb, Triple tData, Triple tPattern) {
         Node sPattern = tPattern.getSubject();
         Node pPattern = tPattern.getPredicate();
