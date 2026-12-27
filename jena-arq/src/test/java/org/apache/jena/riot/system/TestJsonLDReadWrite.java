@@ -38,6 +38,8 @@ import org.apache.jena.query.DatasetFactory;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.riot.RDFDataMgr;
+import org.apache.jena.riot.RDFParser;
+import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.sse.SSE;
 import org.apache.jena.sparql.util.IsoMatcher;
 
@@ -56,23 +58,20 @@ public class TestJsonLDReadWrite
 
     @Test public void read_ds03() { datasetJ2R("dataset1.jsonld", "dataset1.trig"); }
 
-    private void graphJ2R(String inFile, String outFile)
-    {
-        inFile = DIR+inFile;
-        outFile = DIR+outFile;
+    private void graphJ2R(String inFile, String outFile) {
+        inFile = DIR + inFile;
+        outFile = DIR + outFile;
         Model model1 = RDFDataMgr.loadModel(inFile);
         Model model2 = RDFDataMgr.loadModel(outFile);
+        // Titanium JSON-LD warning, unclear why.
         assertTrue(model1.isIsomorphicWith(model2));
     }
 
-    private void datasetJ2R(String inFile, String outFile)
-    {
-        inFile = DIR+inFile;
-        outFile = DIR+outFile;
-        RDFDataMgr.loadDataset(inFile);
-        RDFDataMgr.loadDataset(outFile);
+    private void datasetJ2R(String inFile, String outFile) {
+        DatasetGraph dsg1 = RDFParser.source(DIR + inFile).toDatasetGraph();
+        DatasetGraph dsg2 = RDFParser.source(DIR + outFile).toDatasetGraph();
+        assertTrue(IsoMatcher.isomorphic(dsg1, dsg2), () -> "Different: " + inFile + " and " + outFile);
     }
-
 
     @Test public void roundtrip_01() { rtRJRg("graph1.ttl"); }
 
@@ -80,8 +79,7 @@ public class TestJsonLDReadWrite
 
     @Test public void roundtrip_03() { rtRJRds("dataset1.trig"); }
 
-    static void rtRJRg(String filename)
-    {
+    static void rtRJRg(String filename) {
         filename = DIR+filename;
         // Read in
         Model model = RDFDataMgr.loadModel(filename);
@@ -109,8 +107,7 @@ public class TestJsonLDReadWrite
         checkNamespaces(model2, model.getNsPrefixMap());
     }
 
-    static void rtRJRds(String filename)
-    {
+    static void rtRJRds(String filename) {
         //Creator<Dataset> creator = ()->DatasetFactory.createTxnMem();
         Creator<Dataset> creator = ()->DatasetFactory.createGeneral();
 
@@ -129,13 +126,14 @@ public class TestJsonLDReadWrite
         Dataset ds2 = creator.create();
         RDFDataMgr.read(ds2, r, null, JSONLD);
 
-        if ( ! isIsomorphic(ds1, ds2) )
-        {
+        boolean dsSame = isIsomorphic(ds1, ds2);
+
+        if ( !dsSame ) {
             SSE.write(ds1);
             SSE.write(ds2);
         }
 
-        assertTrue(isIsomorphic(ds1, ds2) );
+        assertTrue(dsSame, ()->"Datasets not isomorphic");
 
         // Check namespaces in the parsed dataset match those in the original data
         checkNamespaces(ds2.getDefaultModel(), ds1.getDefaultModel().getNsPrefixMap());
