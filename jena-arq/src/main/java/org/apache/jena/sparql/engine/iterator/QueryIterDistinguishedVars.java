@@ -23,25 +23,17 @@ package org.apache.jena.sparql.engine.iterator;
 
 import org.apache.jena.sparql.engine.ExecutionContext ;
 import org.apache.jena.sparql.engine.QueryIterator ;
-import org.apache.jena.sparql.engine.binding.Binding ;
 import org.apache.jena.sparql.engine.binding.BindingProjectNamed ;
 
-/** Filter bindings for distinguished variables only
- *  Currently unused. */
+/**
+ * Filter bindings for distinguished variables only
+ */
+@Deprecated(forRemoval=true)
+public class QueryIterDistinguishedVars extends QueryIterConvert {
 
-public class QueryIterDistinguishedVars extends QueryIterConvert
-{
+    private static Converter conv = binding -> new BindingProjectNamed(binding);
 
     public QueryIterDistinguishedVars(QueryIterator iter, ExecutionContext context) {
         super(iter, conv, context);
-    }
-
-    static Converter conv = new ProjectWrap();
-
-    static class ProjectWrap implements Converter {
-        @Override
-        public Binding convert(Binding binding) {
-            return new BindingProjectNamed(binding);
-        }
     }
 }

@@ -28,7 +28,6 @@ import java.util.List;
 import org.apache.jena.atlas.lib.InternalErrorException;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
-import org.apache.jena.query.ARQ;
 import org.apache.jena.sparql.ARQInternalErrorException;
 import org.apache.jena.sparql.algebra.Algebra;
 import org.apache.jena.sparql.algebra.Op;
@@ -49,7 +48,6 @@ import org.apache.jena.sparql.engine.binding.Binding;
 import org.apache.jena.sparql.engine.binding.BindingFactory;
 import org.apache.jena.sparql.engine.binding.BindingRoot;
 import org.apache.jena.sparql.engine.iterator.QueryIterConcat;
-import org.apache.jena.sparql.engine.iterator.QueryIterDistinguishedVars;
 import org.apache.jena.sparql.engine.iterator.QueryIterPlainWrapper;
 import org.apache.jena.sparql.engine.iterator.QueryIterRoot;
 import org.apache.jena.sparql.engine.main.QC;
@@ -186,15 +184,7 @@ public class RefEval {
     private static QueryIterator executeBGP(BasicPattern pattern, QueryIterator input, ExecutionContext execCxt) {
         if ( pattern.isEmpty() )
             return input;
-
-        boolean hideBNodeVars = execCxt.getContext().isTrue(ARQ.hideNonDistiguishedVariables);
-        // Execute pattern: no reordering.
         QueryIterator qIter = QC.executeDirect(pattern, input, execCxt);
-
-        // Remove non-distinguished variables here.
-        // Project out only named variables.
-        if ( hideBNodeVars )
-            qIter = new QueryIterDistinguishedVars(qIter, execCxt);
         return qIter;
     }
 

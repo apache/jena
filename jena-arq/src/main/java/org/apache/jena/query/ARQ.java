@@ -216,11 +216,6 @@ public class ARQ
     public static final Symbol stageGenerator = SystemARQ.allocSymbol("stageGenerator");
 
     /**
-     * Context key to control hiding non-distinguished variables
-     */
-    public static final Symbol hideNonDistiguishedVariables = SystemARQ.allocSymbol("hideNonDistiguishedVariables");
-
-    /**
      * Use the SAX parser for XML result sets.  The default is to use StAX for
      * full streaming of XML results.  The SAX parser takes a copy of the result set
      * before giving the ResultSet to the calling application.
@@ -585,7 +580,7 @@ public class ARQ
         SystemARQ.EnableCDTs            = false;
 
         context.set(optimization,                   false);
-        context.set(hideNonDistiguishedVariables,   true);
+//        context.set(hideNonDistiguishedVariables,   true);
         context.set(strictSPARQL,                   true);
         context.set(enablePropertyFunctions,        false);
 
@@ -608,12 +603,13 @@ public class ARQ
         setNormalMode(ARQ.getContext());
     }
 
-    /** Explicitly set the values for normal operation.
-     *  Does not influence expression evaluation.
+    /**
+     * Explicitly set the values for normal operation.
+     * Does not influence expression evaluation.
      */
     public static void setNormalMode(Context context) {
         context.set(optimization,                   true);
-        context.set(hideNonDistiguishedVariables,   false);
+//        context.unset(hideNonDistiguishedVariables);
         context.set(strictSPARQL,                   false);
         context.set(enablePropertyFunctions,        true);
 
@@ -680,7 +676,6 @@ public class ARQ
         SystemARQ.ValueExtensions       = true;
         SystemARQ.EnableRomanNumerals   = false;
         SystemARQ.EnableCDTs            = true;
-
 
         // The system context is allocated in RIOT because RIOT initializes before ARQ.
         Context context = RIOT.getContext();
