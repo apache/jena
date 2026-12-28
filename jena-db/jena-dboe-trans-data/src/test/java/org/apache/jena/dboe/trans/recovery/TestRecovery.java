@@ -24,10 +24,15 @@ package org.apache.jena.dboe.trans.recovery;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.nio.ByteBuffer;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -43,10 +48,15 @@ import org.apache.jena.dboe.base.file.Location;
 import org.apache.jena.dboe.sys.SysDB;
 import org.apache.jena.dboe.trans.data.TransBlob;
 import org.apache.jena.dboe.transaction.txn.ComponentId;
+import org.apache.jena.dboe.transaction.txn.Transaction;
 import org.apache.jena.dboe.transaction.txn.TransactionCoordinator;
+import org.apache.jena.dboe.transaction.txn.TransactionException;
+import org.apache.jena.dboe.transaction.txn.TransactionalComponent;
+import org.apache.jena.dboe.transaction.txn.TransactionalComponentWrapper;
 import org.apache.jena.dboe.transaction.txn.journal.Journal;
 import org.apache.jena.dboe.transaction.txn.journal.JournalEntry;
 import org.apache.jena.dboe.transaction.txn.journal.JournalEntryType;
+import org.apache.jena.query.TxnType;
 
 public class TestRecovery {
 
@@ -146,5 +156,141 @@ public class TestRecovery {
             chan.close();
         }
     }
-}
 
+    // The system stopped while writing the journal.
+
+    @Test public void recoverIncompleteTail_partialHeader() throws Exception {
+        recoverIncompleteTail(new byte[10]);
+    }
+
+    @Test public void recoverIncompleteTail_zeros() throws Exception {
+        recoverIncompleteTail(new byte[4096]);
+    }
+
+    @Test public void recoverIncompleteTail_garbage() throws Exception {
+        byte[] garbage = new byte[100];
+        Arrays.fill(garbage, (byte)0x7E);
+        recoverIncompleteTail(garbage);
+    }
+
+    @Test public void recoverIncompleteTail_partialData() throws Exception {
+        // All of the header, some of the data.
+        byte[] entry = journalBytes(ComponentId.allocLocal(), "Not committed");
+        recoverIncompleteTail(Arrays.copyOf(entry, entry.length-5));
+    }
+
+    private void recoverIncompleteTail(byte[] tail) throws Exception {
+        ComponentId cid = ComponentId.allocLocal();
+        Location location = Location.create(dir);
+        writeJournal(location, cid, "Committed", true);
+        Files.write(journal, tail, StandardOpenOption.APPEND);
+        assertEquals("Committed", recover(location, cid));
+        assertEquals(0, Files.size(journal));
+    }
+
+    @Test public void recoverIncompleteTail_nothingCommitted() throws Exception {
+        ComponentId cid = ComponentId.allocLocal();
+        Location location = Location.create(dir);
+        writeJournal(location, cid, "Not committed", false);
+        Files.write(journal, new byte[10], StandardOpenOption.APPEND);
+        assertEquals("", recover(location, cid));
+        assertEquals(0, Files.size(journal));
+    }
+
+    // Damage to a committed transaction is not an incomplete tail.
+    @Test public void recoverDamagedCommit() throws Exception {
+        ComponentId cid = ComponentId.allocLocal();
+        Location location = Location.create(dir);
+        writeJournal(location, cid, "Committed", true);
+        byte[] bytes = Files.readAllBytes(journal);
+        // In the data of the first entry.
+        bytes[20] ^= 0x01;
+        Files.write(journal, bytes);
+        assertThrows(TransactionException.class, ()->recover(location, cid));
+        // Untouched.
+        assertEquals(bytes.length, Files.size(journal));
+    }
+
+    // Failure during "prepare". Entries already written must not be part of the next commit.
+    @Test public void abortDuringPrepare() throws Exception {
+        // Fixed ids so that the healthy component is prepared, and writes to the journal,
+        // before the failing one. The order is that of the ids in a HashMap.
+        ComponentId cid1 = ComponentId.allocLocal(2);
+        ComponentId cid2 = ComponentId.allocLocal(3);
+        AtomicLong sizeAtFailure = new AtomicLong();
+        AtomicBoolean fail = new AtomicBoolean(true);
+        Location location = Location.create(dir);
+        BufferChannel chan1 = BufferChannelFile.create(data);
+        BufferChannel chan2 = BufferChannelFile.create(dir.resolve("blob2.data"));
+        try {
+            TransBlob tBlob1 = new TransBlob(cid1, chan1);
+            TransBlob tBlob2 = new TransBlob(cid2, chan2);
+            TransactionalComponent failing = new TransactionalComponentWrapper(tBlob2) {
+                @Override
+                public ByteBuffer commitPrepare(Transaction transaction) {
+                    if ( fail.get() ) {
+                        sizeAtFailure.set(journal.toFile().length());
+                        throw new TransactionException("Test");
+                    }
+                    return super.commitPrepare(transaction);
+                }
+            };
+            TransactionCoordinator coord = TransactionCoordinator.create(location);
+            coord.add(tBlob1).add(failing);
+            coord.start();
+
+            Transaction txn1 = coord.begin(TxnType.WRITE);
+            tBlob1.setString("Aborted");
+            tBlob2.setString("Aborted");
+            assertThrows(TransactionException.class, ()->txn1.commit());
+            txn1.abort();
+            txn1.end();
+            // There was something to remove.
+            assertNotEquals(0, sizeAtFailure.get());
+            assertEquals(0, Files.size(journal));
+
+            fail.set(false);
+            Transaction txn2 = coord.begin(TxnType.WRITE);
+            tBlob2.setString("Committed");
+            txn2.commit();
+            txn2.end();
+            assertEquals("", tBlob1.getString());
+            assertEquals("Committed", tBlob2.getString());
+            coord.shutdown();
+        } finally {
+            chan1.close();
+            chan2.close();
+        }
+    }
+
+    private static void writeJournal(Location location, ComponentId cid, String str, boolean commit) {
+        Journal journal = Journal.create(location);
+        journal.write(JournalEntryType.REDO, cid, IO.stringToByteBuffer(str));
+        if ( commit )
+            journal.writeJournal(JournalEntry.COMMIT);
+        journal.sync();
+        journal.close();
+    }
+
+    private byte[] journalBytes(ComponentId cid, String str) throws Exception {
+        Path dir2 = Files.createDirectory(dir.resolve("other"));
+        writeJournal(Location.create(dir2), cid, str, false);
+        return Files.readAllBytes(dir2.resolve("journal.jrnl"));
+    }
+
+    /** Run recovery and return the state of the component. */
+    private String recover(Location location, ComponentId cid) {
+        BufferChannel chan = BufferChannelFile.create(data);
+        TransactionCoordinator coord = TransactionCoordinator.create(location);
+        try {
+            TransBlob tBlob = new TransBlob(cid, chan);
+            coord.add(tBlob);
+            coord.start();
+            ByteBuffer blob = tBlob.getBlob();
+            return blob == null ? null : IO.byteBufferToString(blob);
+        } finally {
+            coord.shutdown();
+            chan.close();
+        }
+    }
+}
