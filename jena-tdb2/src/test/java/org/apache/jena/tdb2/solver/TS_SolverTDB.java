@@ -29,6 +29,7 @@ import org.junit.platform.suite.api.Suite;
 
     TestSolverTDB.class
     , TestStats.class
+    , TestBindingTDB.class
 })
 
 public class TS_SolverTDB

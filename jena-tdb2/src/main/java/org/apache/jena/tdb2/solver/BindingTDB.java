@@ -85,7 +85,9 @@ public class BindingTDB extends BindingBase
 
     @Override
     public boolean contains1(Var var) {
-        return idBinding.containsKey(var);
+        // Agree with get1, which returns null for NodeDoesNotExist.
+        NodeId id = idBinding.get(var);
+        return id != null && ! NodeId.isDoesNotExist(id);
     }
 
     public BindingNodeId getBindingId() { return idBinding; }

@@ -22,6 +22,7 @@
 package org.apache.jena.sparql.expr.aggregate;
 
 import org.apache.jena.graph.Node;
+import org.apache.jena.sparql.core.Var;
 import org.apache.jena.sparql.engine.binding.Binding;
 import org.apache.jena.sparql.expr.Expr;
 import org.apache.jena.sparql.expr.ExprList;
@@ -38,7 +39,10 @@ public class AggCountVar extends AggregatorBase
 
     @Override
     public Accumulator createAccumulator() {
-        return new AccCountVar(getExpr());
+        Expr expr = getExpr();
+        if ( expr.isVariable() )
+            return new AccCountBound(expr.asVar());
+        return new AccCountVar(expr);
     }
 
     @Override
@@ -56,6 +60,27 @@ public class AggCountVar extends AggregatorBase
 
     @Override
     public Node getValueEmpty()     { return NodeConst.nodeZero; }
+
+    /**
+     * Accumulator for COUNT(?v), where ?v is a variable, not a general expression.
+     * It only needs to know whether the variable is bound. It does not get the value because
+     * that can be expensive - storage may have to fetch the RDF term.
+     */
+    private static class AccCountBound implements Accumulator
+    {
+        private final Var var;
+        private long count = 0;
+        AccCountBound(Var var) { this.var = var; }
+
+        @Override
+        public void accumulate(Binding binding, FunctionEnv functionEnv) {
+            if ( binding.contains(var) )
+                count++;
+        }
+
+        @Override
+        public NodeValue getValue() { return NodeValue.makeInteger(count); }
+    }
 
     // ---- Accumulator
     private static class AccCountVar extends AccumulatorExpr
