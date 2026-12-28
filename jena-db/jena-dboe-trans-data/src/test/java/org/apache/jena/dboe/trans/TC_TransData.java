@@ -24,6 +24,7 @@ package org.apache.jena.dboe.trans;
 import org.apache.jena.dboe.trans.bplustree.TS_TxnBPTree;
 import org.apache.jena.dboe.trans.data.TS_TransactionalData;
 import org.apache.jena.dboe.trans.recovery.TestRecovery;
+import org.apache.jena.dboe.trans.recovery.TestUnchangedComponents;
 import org.junit.platform.suite.api.SelectClasses;
 import org.junit.platform.suite.api.Suite;
 
@@ -32,6 +33,7 @@ import org.junit.platform.suite.api.Suite;
     TS_TransactionalData.class
     , TS_TxnBPTree.class
     , TestRecovery.class
+    , TestUnchangedComponents.class
 })
 public class TC_TransData {}
 

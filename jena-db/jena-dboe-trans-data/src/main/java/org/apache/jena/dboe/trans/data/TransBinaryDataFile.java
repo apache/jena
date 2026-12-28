@@ -140,8 +140,15 @@ public class TransBinaryDataFile extends TransactionalComponentLifecycle<TransBi
         return createState();
     }
 
+    /** The file is append-only so a change in length is the only way it can change. */
+    private boolean hasChanged(TxnBinFile txnResetState) {
+        return binFile.length() != txnResetState.length;
+    }
+
     @Override
     protected ByteBuffer _commitPrepare(TxnId txnId, TxnBinFile txnResetState) {
+        if ( ! hasChanged(txnResetState) )
+            return null;
         // Force to disk but do not set the on-disk state to record that.
         binFile.sync();
         fileState.length(binFile.length());
@@ -150,7 +157,7 @@ public class TransBinaryDataFile extends TransactionalComponentLifecycle<TransBi
 
     @Override
     protected void _commit(TxnId txnId, TxnBinFile txnResetState) {
-        if ( isWriteTxn() ) {
+        if ( isWriteTxn() && hasChanged(txnResetState) ) {
             // Force data to disk happens in _commitPrepare
             fileState.writeState();
             committedLength.set(binFile.length());
