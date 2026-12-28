@@ -437,7 +437,7 @@ public class DatabaseOps {
             // (e.g. the server exits mid-copy) the restart does choose the
             // directory as the data storage.
 
-            DatasetGraphTDB dsgTmpCompact = StoreConnection.connectCreate(loc2tmp).getDatasetGraphTDB();
+            DatasetGraphTDB dsgTmpCompact = connectSameSettings(loc2tmp, dsgBase);
             CopyDSG.copy(dsgBase, dsgTmpCompact);
             StoreConnection.internalExpel(loc2tmp, true);
             // Now on-disk in tmp location.
@@ -446,7 +446,7 @@ public class DatabaseOps {
             Location loc2final = Location.create(path2final);   // Location must exist.
 
             // Next generation storage datasetGraph.
-            DatasetGraphTDB dsgCompact = StoreConnection.connectCreate(loc2final).getDatasetGraphTDB();
+            DatasetGraphTDB dsgCompact = connectSameSettings(loc2final, dsgBase);
 
             // -- Switch
             // Update TransactionCoordinator and switch over.
@@ -487,6 +487,15 @@ public class DatabaseOps {
         // Clean-up.
         // Includes dsgBase.shutdown() which closes files.
         StoreConnection.release(dsgBase.getLocation());
+    }
+
+    /**
+     * Connect to the new storage for a compacted database, using the settings of the original database.
+     * The settings may have come from the container location, or from the application,
+     * so they are not all in the files copied by {@link #copyConfigFiles}.
+     */
+    /*package*/ static DatasetGraphTDB connectSameSettings(Location location, DatasetGraphTDB dsgOrig) {
+        return StoreConnection.connectCreate(location, dsgOrig.getStoreParams(), dsgOrig.getReorderTransform()).getDatasetGraphTDB();
     }
 
     private static void moveDirectory(Location locTmp, Path pathDst) {

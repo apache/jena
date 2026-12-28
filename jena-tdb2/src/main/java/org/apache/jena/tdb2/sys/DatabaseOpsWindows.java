@@ -172,7 +172,7 @@ class DatabaseOpsWindows {
 
             // -- Copy the current state to the new area.
             copyConfigFiles(loc1, loc2);
-            DatasetGraphTDB dsgCompact = StoreConnection.connectCreate(loc2).getDatasetGraphTDB();
+            DatasetGraphTDB dsgCompact = DatabaseOps.connectSameSettings(loc2, dsgBase);
             CopyDSG.copy(dsgBase, dsgCompact);
 
             TransactionCoordinator txnMgr2 = dsgCompact.getTxnSystem().getTxnMgr();

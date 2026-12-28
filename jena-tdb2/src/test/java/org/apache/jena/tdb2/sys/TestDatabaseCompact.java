@@ -48,6 +48,7 @@ import org.apache.jena.system.Txn;
 import org.apache.jena.tdb2.ConfigTest;
 import org.apache.jena.tdb2.DatabaseMgr;
 import org.apache.jena.tdb2.TDBException;
+import org.apache.jena.tdb2.params.StoreParams;
 import org.apache.jena.tdb2.store.DatasetGraphSwitchable;
 import org.apache.jena.tdb2.store.DatasetGraphTDB;
 
@@ -359,5 +360,32 @@ public class TestDatabaseCompact
         DatasetGraph dsg2 = DatabaseMgr.connectDatasetGraph(dir);
         Txn.executeRead(dsg2, ()->assertTrue(dsg2.contains(quad1)));
         assertFalse(Files.exists(pathTmp));
+    }
+
+    @Test public void compact_settings() {
+        // Settings that are in the container location, not in the storage location.
+        StoreParams params = StoreParams.builder("test")
+                .primaryIndexTriples("POS").tripleIndexes(new String[] {"POS", "SPO", "OSP"})
+                .nodeId2NodeCacheSize(12_345)
+                .build();
+        DatasetGraph dsg = DatabaseMgr.connectDatasetGraph(dir, params);
+        Txn.executeWrite(dsg, ()->dsg.add(quad1));
+        DatasetGraphTDB dsgtdb1 = TDBInternal.getDatasetGraphTDB(dsg);
+        assertNotNull(dsgtdb1.getReorderTransform());
+
+        DatabaseMgr.compact(dsg, false);
+
+        DatasetGraphTDB dsgtdb2 = TDBInternal.getDatasetGraphTDB(dsg);
+        assertNotSame(dsgtdb1, dsgtdb2);
+        assertEquals(dsgtdb1.getStoreParams(), dsgtdb2.getStoreParams());
+        assertSame(dsgtdb1.getReorderTransform(), dsgtdb2.getReorderTransform());
+
+        // The settings are used when reconnecting.
+        TDBInternal.expel(dsg);
+        DatasetGraph dsg2 = DatabaseMgr.connectDatasetGraph(dir);
+        Txn.executeRead(dsg2, ()->{
+            assertTrue(dsg2.contains(quad1));
+            assertEquals(triple1, dsg2.find().next().asTriple());
+        });
     }
 }
