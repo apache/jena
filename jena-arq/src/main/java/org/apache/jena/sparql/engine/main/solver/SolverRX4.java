@@ -22,7 +22,6 @@
 package org.apache.jena.sparql.engine.main.solver;
 
 import static org.apache.jena.sparql.engine.main.solver.SolverLib.nodeTopLevel;
-import static org.apache.jena.sparql.engine.main.solver.SolverLib.sameTermAs;
 import static org.apache.jena.sparql.engine.main.solver.SolverLib.tripleHasEmbTripleWithVars;
 
 import java.util.Iterator;
@@ -35,7 +34,6 @@ import org.apache.jena.graph.Triple;
 import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.Quad;
 import org.apache.jena.sparql.core.Substitute;
-import org.apache.jena.sparql.core.Var;
 import org.apache.jena.sparql.engine.ExecutionContext;
 import org.apache.jena.sparql.engine.binding.Binding;
 import org.apache.jena.sparql.engine.binding.BindingBuilder;
@@ -119,51 +117,14 @@ public class SolverRX4 {
         Node pData = qData.getPredicate();
         Node oData = qData.getObject();
 
-        if ( ! match(bb, gData, tGraphNode) )
+        if ( ! SolverLib.match(bb, gData, tGraphNode) )
             return false;
-        if ( ! match(bb, sData, sPattern) )
+        if ( ! SolverLib.match(bb, sData, sPattern) )
             return false;
-        if ( ! match(bb, pData, pPattern) )
+        if ( ! SolverLib.match(bb, pData, pPattern) )
             return false;
-        if ( ! match(bb, oData, oPattern) )
+        if ( ! SolverLib.match(bb, oData, oPattern) )
             return false;
         return true;
-    }
-
-    // RDF term matcher - may recurse and call matchTriple is a triple term is in the pattern.
-    private static boolean match(BindingBuilder bb, Node nData, Node nPattern) {
-        if ( nPattern == null )
-            return true;
-        if ( nData == Node.ANY )
-            return true;
-
-        // Deep substitute. This happens anyway as we walk structures.
-        //   nPattern = Substitute.substitute(nPattern, input);
-        // Shallow substitute
-        nPattern = Var.lookup(v->bb.get(v), nPattern);
-
-        // nPattern.isConcrete() : either nPattern is an RDF term or is <<>> with no variables.
-        if ( nPattern.isConcrete() ) {
-            // No nested variables. Is data equal to pattern?
-            // Term comparison.
-            return sameTermAs(nData, nPattern);
-        }
-
-        // Easy case - nPattern is a variable.
-        if ( Var.isVar(nPattern) ) {
-            Var var = Var.alloc(nPattern);
-            bb.add(var, nData);
-            return true;
-        }
-
-        // nPattern is <<>> with variables. Is the data a <<>>?
-        if ( !nData.isTripleTerm() )
-            return false;
-
-        // nData is <<>>, nPattern is <<>>
-        // Unpack, match components.
-        Triple tPattern = nPattern.getTriple();
-        Triple tData = nData.getTriple();
-        return SolverRX3.bindTriple(bb, tData, tPattern);
     }
 }
