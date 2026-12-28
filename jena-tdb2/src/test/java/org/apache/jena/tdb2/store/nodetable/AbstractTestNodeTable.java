@@ -78,4 +78,18 @@ public abstract class AbstractTestNodeTable
     @Test public void nodetable_13()    { testNode("-9223372036854775809"); }
     @Test public void nodetable_14()    { testNode("123456789012345678901230"); }
     @Test public void nodetable_15()    { testNode("-123456789012345678901230"); }
+
+    // Derived type, at and beyond the 56 bit limits of an inline NodeId.
+    @Test public void nodetable_16()    { testNode("'36028797018963967'^^xsd:long"); }
+    @Test public void nodetable_17()    { testNode("'36028797018963968'^^xsd:long"); }
+    @Test public void nodetable_18()    { testNode("'-36028797018963968'^^xsd:long"); }
+    @Test public void nodetable_19()    { testNode("'-36028797018963969'^^xsd:long"); }
+
+    // A triple term is not inlined, whatever the size of the numbers in it.
+    @Test public void nodetable_20()    { testNode("<<( :s :p '1'^^xsd:int )>>"); }
+
+    // Too large to be inlined, with a lexical form that is not canonical.
+    @Test public void nodetable_21()    { testNode("'+36028797018963968'^^xsd:integer"); }
+    @Test public void nodetable_22()    { testNode("'+3.14159265358979'^^xsd:decimal"); }
+    @Test public void nodetable_23()    { testNode("'1e300'^^xsd:double"); }
 }
