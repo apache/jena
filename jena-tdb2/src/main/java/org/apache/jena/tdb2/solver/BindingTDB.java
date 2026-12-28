@@ -45,9 +45,8 @@ public class BindingTDB extends BindingBase
     // Whether the cache is worthwhile is unclear - the NodeTable keeps a cache.
     private final Map<Var,Node> cache = ( caching ? new HashMap<>() : null );
 
-    public BindingTDB(BindingNodeId idBinding, NodeTable nodeTable)
-    {
-        // BindingNodeId contains the bindings actually used  copied down when created.
+    public BindingTDB(BindingNodeId idBinding, NodeTable nodeTable) {
+        // BindingNodeId contains the bindings actually used.
         super(idBinding.getParentBinding());
         this.idBinding = idBinding;
         this.nodeTable = nodeTable;
@@ -60,46 +59,38 @@ public class BindingTDB extends BindingBase
 
     /** Iterate over all the names of variables. */
     @Override
-    protected Iterator<Var> vars1()
-    {
+    protected Iterator<Var> vars1() {
         if ( vars == null )
             vars = calcVars();
         return vars.iterator();
     }
 
-    private List<Var> calcVars()
-    {
+    private List<Var> calcVars() {
         List<Var> vars = new ArrayList<>(4);
         // Only if not in parent.
         // A (var/value) binding may have been copied down to record it's NodeId.
 
         Binding b = idBinding.getParentBinding();
-
-        Iterator<Var> iter = idBinding.iterator();
-        for ( Var v : idBinding )
-        {
-            if ( b == null || ! b.contains(v) )
+        for ( Var v : idBinding ) {
+            if ( b == null || !b.contains(v) )
                 vars.add(v);
         }
         return vars;
     }
 
     @Override
-    protected boolean isEmpty1()
-    {
+    protected boolean isEmpty1() {
         return size1() == 0;
     }
 
     @Override
-    public boolean contains1(Var var)
-    {
+    public boolean contains1(Var var) {
         return idBinding.containsKey(var);
     }
 
     public BindingNodeId getBindingId() { return idBinding; }
 
-    public NodeId getNodeId(Var var)
-    {
+    public NodeId getNodeId(Var var) {
         NodeId id = idBinding.get(var);
         if ( id != null )
             return id;
@@ -115,8 +106,7 @@ public class BindingTDB extends BindingBase
     }
 
     @Override
-    public Node get1(Var var)
-    {
+    public Node get1(Var var) {
         try {
             Node n = cacheGet(var);
             if ( n != null )
@@ -130,31 +120,29 @@ public class BindingTDB extends BindingBase
             n = nodeTable.getNodeForNodeId(id);
             if ( n == null )
                 // But there was to put it in the BindingNodeId.
-                throw new TDBException("No node in NodeTable for NodeId "+id);
+                throw new TDBException("No node in NodeTable for NodeId " + id);
             // Update cache.
             cachePut(var, n);
             return n;
-        } catch (Exception ex)
-        {
+        } catch (Exception ex) {
             Log.error(this, String.format("get1(%s)", var), ex);
             return null;
         }
     }
 
-    private void cachePut(Var var, Node n)
-    {
-        if ( cache != null ) cache.put(var, n);
+    private void cachePut(Var var, Node n) {
+        if ( cache != null )
+            cache.put(var, n);
     }
 
-    private Node cacheGet(Var var)
-    {
-        if ( cache == null ) return null;
+    private Node cacheGet(Var var) {
+        if ( cache == null )
+            return null;
         return cache.get(var);
     }
 
     @Override
-    protected void fmtVar(StringBuilder sbuff, Var var)
-    {
+    protected void fmtVar(StringBuilder sbuff, Var var) {
         NodeId id = idBinding.get(var);
         String extra = "";
         if ( id != null )
