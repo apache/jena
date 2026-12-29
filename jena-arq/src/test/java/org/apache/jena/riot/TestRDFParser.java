@@ -24,14 +24,21 @@ package org.apache.jena.riot;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Map;
+import java.util.zip.GZIPOutputStream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import org.apache.jena.atlas.logging.LogCtl;
 import org.apache.jena.graph.Graph;
@@ -370,5 +377,25 @@ public class TestRDFParser {
                 assertNull(dsg);
             }
         });
+    }
+
+    // The data before the missing part is legal N-Triples.
+    @Test
+    public void parse_truncated_gzip_file(@TempDir Path dir) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try ( OutputStream out = new GZIPOutputStream(bytes) ) {
+            out.write("<http://example/s> <http://example/p> <http://example/o> .\n".getBytes(StandardCharsets.UTF_8));
+        }
+        byte[] complete = bytes.toByteArray();
+        Path path = dir.resolve("data.nt.gz");
+        String filename = path.toString();
+
+        Files.write(path, complete);
+        assertEquals(1, RDFParser.source(filename).toGraph().size());
+
+        // The gzip trailer is 8 bytes.
+        Files.write(path, Arrays.copyOf(complete, complete.length-4));
+        LogCtl.withLevel(SysRIOT.getLogger(), "FATAL", ()->
+            assertThrows(RiotException.class, ()->RDFParser.source(filename).toGraph()));
     }
 }
