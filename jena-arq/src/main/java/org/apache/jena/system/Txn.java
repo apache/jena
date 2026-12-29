@@ -72,19 +72,24 @@ public class Txn {
         return calc(txn, TxnType.READ_PROMOTE, r);
     }
 
-    /** Execute application code in a transaction with the given {@link TxnType transaction type}. */
+    /**
+     * Execute application code in a transaction with the given {@link TxnType transaction type}.
+     * If not already in a transaction, this method owns its lifecycle, i.e. begin, run,
+     * commit-or-abort-on-failure, end; otherwise it participates in the existing one, promoting it
+     * if necessary, but never committing, aborting or ending it.
+     */
     public static <T extends Transactional> void exec(T txn, TxnType txnType, Runnable r) {
-        boolean b = txn.isInTransaction();
-        if ( b )
+        boolean outerTransaction = txn.isInTransaction();
+        if ( outerTransaction ) {
             TxnOp.compatibleWithPromote(txnType, txn);
-        else
+            r.run();
+        } else {
             txn.begin(txnType);
-        try { r.run(); }
-        catch (Throwable th) {
-            onThrowable(th, txn);
-            throw th;
-        }
-        if ( !b ) {
+            try { r.run(); }
+            catch (Throwable th) {
+                onThrowable(th, txn);
+                throw th;
+            }
             if ( txn.isInTransaction() )
                 // May have been explicit commit or abort.
                 txn.commit();
@@ -92,21 +97,25 @@ public class Txn {
         }
     }
 
-    /** Execute and return a value in a transaction with the given {@link TxnType transaction type}. */
+    /**
+     * Execute and return a value in a transaction with the given {@link TxnType transaction type}.
+     * If not already in a transaction, this method owns its lifecycle, i.e. begin, run,
+     * commit-or-abort-on-failure, end; otherwise it participates in the existing one, promoting it
+     * if necessary, but never committing, aborting or ending it.
+     */
     public static <T extends Transactional, X> X calc(T txn, TxnType txnType, Supplier<X> r) {
-        boolean b = txn.isInTransaction();
-        if ( b )
-            TxnOp.compatibleWithPromote(txnType, txn);
-        else
-            txn.begin(txnType);
         X x;
-        try { x = r.get(); }
-        catch (Throwable th) {
-            onThrowable(th, txn);
-            throw th;
-        }
-
-        if ( !b ) {
+        boolean outerTransaction = txn.isInTransaction();
+        if ( outerTransaction ) {
+            TxnOp.compatibleWithPromote(txnType, txn);
+            x = r.get();
+        } else {
+            txn.begin(txnType);
+            try { x = r.get(); }
+            catch (Throwable th) {
+                onThrowable(th, txn);
+                throw th;
+            }
             if ( txn.isInTransaction() )
                 // May have been explicit commit or abort.
                 txn.commit();
@@ -137,10 +146,13 @@ public class Txn {
 
     // Attempt some kind of cleanup.
     private static <T extends Transactional> void onThrowable(Throwable th, T txn) {
-        try {
-            txn.abort();
-            txn.end();
-        } catch (Throwable th2) { th.addSuppressed(th2); }
+        // A manual commit or abort could have ended the transaction before throwing.
+        if ( txn.isInTransaction() ) {
+            try {
+                txn.abort();
+                txn.end();
+            } catch (Throwable th2) { th.addSuppressed(th2); }
+        }
     }
 
     /**
