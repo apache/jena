@@ -24,12 +24,27 @@ package org.apache.jena.fuseki.main;
 import static java.net.http.HttpRequest.BodyPublishers.ofString;
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse;
+import java.net.http.HttpResponse.BodyHandlers;
+import java.nio.charset.StandardCharsets;
+import java.util.zip.DeflaterOutputStream;
+import java.util.zip.GZIPOutputStream;
+
 import org.apache.jena.atlas.web.HttpException;
 import org.apache.jena.atlas.web.TypedInputStream;
 import org.apache.jena.http.HttpOp;
 import org.apache.jena.riot.WebContent;
+import org.apache.jena.riot.web.HttpNames;
 import org.apache.jena.sparql.exec.http.Params;
 import org.apache.jena.sparql.util.Convert;
+import org.apache.jena.web.HttpSC;
 import org.junit.jupiter.api.Test;
 
 /** Operation by HTTP - test dispatch - lower level than TestSPARQLProtocol */
@@ -136,5 +151,33 @@ public class TestHttpOperations extends AbstractFusekiTest {
     public void ds_update_by_post_1() {
         String u = databaseURL();
         HttpOp.httpPost(u, WebContent.contentTypeSPARQLUpdate, ofString("INSERT DATA{}"));
+    }
+
+    // ---- Content-Encoding of the request
+
+    @Test
+    public void query_content_encoding_gzip() throws Exception {
+        queryWithContentEncoding(WebContent.encodingGzip, GZIPOutputStream::new);
+    }
+
+    @Test
+    public void query_content_encoding_deflate() throws Exception {
+        queryWithContentEncoding(WebContent.encodingDeflate, DeflaterOutputStream::new);
+    }
+
+    private interface Encoder { OutputStream encode(OutputStream output) throws IOException; }
+
+    private void queryWithContentEncoding(String contentEncoding, Encoder encoder) throws Exception {
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        try ( OutputStream out = encoder.encode(body) ) {
+            out.write("ASK{}".getBytes(StandardCharsets.UTF_8));
+        }
+        HttpRequest request = HttpRequest.newBuilder(URI.create(serviceQuery()))
+                .header(HttpNames.hContentType, WebContent.contentTypeSPARQLQuery)
+                .header(HttpNames.hContentEncoding, contentEncoding)
+                .POST(BodyPublishers.ofByteArray(body.toByteArray()))
+                .build();
+        HttpResponse<Void> response = HttpClient.newHttpClient().send(request, BodyHandlers.discarding());
+        assertEquals(HttpSC.OK_200, response.statusCode());
     }
 }

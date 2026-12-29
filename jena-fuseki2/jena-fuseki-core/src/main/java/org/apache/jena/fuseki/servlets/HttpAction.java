@@ -32,8 +32,8 @@ import java.io.PrintWriter;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.zip.DeflaterInputStream;
 import java.util.zip.GZIPInputStream;
+import java.util.zip.InflaterInputStream;
 
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletOutputStream;
@@ -836,7 +836,7 @@ public class HttpAction
             return input;
         return switch (encoding) {
             case WebContent.encodingGzip -> new GZIPInputStream(input, 8192);
-            case WebContent.encodingDeflate -> new DeflaterInputStream(input);
+            case WebContent.encodingDeflate -> new InflaterInputStream(input);
 //            case "br" :
 //            case "compress" :
             default-> { ServletOps.errorBadRequest(HttpNames.hContentEncoding+" '"+encoding+"' encoding not supported");  yield null; }
