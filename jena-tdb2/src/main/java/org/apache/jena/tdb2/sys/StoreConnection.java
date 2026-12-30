@@ -84,6 +84,13 @@ public class StoreConnection
      */
     private synchronized static StoreConnection make(Location location, StoreParams params, ReorderTransformation reorderTransform) {
         StoreConnection sConn = cache.get(location);
+        // A failed compaction can delete the temporary storage directory while
+        // leaving its StoreConnection in the cache (GH-4599). Discard such an
+        // orphaned entry before creating a fresh connection.
+        if ( sConn != null && (!sConn.isValid || (!location.isMem() && !location.exists())) ) {
+            internalExpel(location, true);
+            sConn = null;
+        }
         if ( sConn == null ) {
             ProcessFileLock lock = null;
             // This is not duplicating DatabaseConnection.build.
@@ -130,6 +137,11 @@ public class StoreConnection
     public static synchronized void internalExpel(Location location, boolean force) {
         StoreConnection sConn = cache.get(location);
         if (sConn == null) return;
+        if (!sConn.isValid) {
+            // Already shut down; only remove the stale cache entry.
+            cache.remove(location);
+            return;
+        }
 
         TransactionCoordinator txnCoord = sConn.getDatasetGraphTDB().getTxnSystem().getTxnMgr();
         if (!force && txnCoord.countActive() > 0 )
