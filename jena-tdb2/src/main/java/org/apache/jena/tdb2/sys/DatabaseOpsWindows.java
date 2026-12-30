@@ -109,11 +109,14 @@ class DatabaseOpsWindows {
                 // Container now using the new location.
                 // The original database is not in use.
             } catch (RuntimeIOException ex) {
-                // Clear up - disk problems.
+                // Clear up - disk problems. Expel before deleting so the cache
+                // does not keep a connection to the removed target location.
+                try { StoreConnection.internalExpel(loc2, true); } catch (Throwable th2) { /* Continue with original error. */ }
                 try { IO.deleteAll(db2); } catch (Throwable th) { /* Continue with original error. */ }
                 throw ex;
             } catch (Throwable th) {
                 // Jena and Java errors
+                try { StoreConnection.internalExpel(loc2, true); } catch (Throwable th2) { /* Continue with original error. */ }
                 try { IO.deleteAll(db2); } catch (Throwable th2) { /* Continue with original error. */ }
                 throw th;
             }
