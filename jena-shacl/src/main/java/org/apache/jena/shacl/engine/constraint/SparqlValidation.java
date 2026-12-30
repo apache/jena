@@ -43,7 +43,9 @@ import org.apache.jena.shacl.engine.ValidationContext;
 import org.apache.jena.shacl.lib.ShLib;
 import org.apache.jena.shacl.parser.Constraint;
 import org.apache.jena.shacl.parser.Shape;
+import org.apache.jena.shacl.validation.event.ConstraintEvaluatedOnFocusNodeEvent;
 import org.apache.jena.shacl.validation.event.ConstraintEvaluatedOnSinglePathNodeEvent;
+import org.apache.jena.shacl.validation.event.ValidationEvent;
 import org.apache.jena.sparql.core.*;
 import org.apache.jena.sparql.engine.binding.Binding;
 import org.apache.jena.sparql.exec.QueryExec;
@@ -145,10 +147,11 @@ import org.apache.jena.sparql.util.ModelUtils;
         }
 
         // SELECT validator.
+        // valueNode is null when a SELECT query on a property shape is evaluated
+        // once for the focus node, not for each value node.
         RowSet rs = qExec.select();
         if ( ! rs.hasNext() ) {
-            vCxt.notifyValidationListener(() ->
-                new ConstraintEvaluatedOnSinglePathNodeEvent(vCxt, shape, focusNode, reportConstraint, path, valueNode, true));
+            vCxt.notifyValidationListener(() -> evaluatedEvent(vCxt, shape, focusNode, reportConstraint, path, valueNode, true));
             return true;
         }
 
@@ -160,10 +163,11 @@ import org.apache.jena.sparql.util.ModelUtils;
 
             String msg;
             if ( violationTemplate == null ) {
+                Node subject = ( valueNode != null ) ? valueNode : focusNode;
                 if ( value != null )
-                    msg = "SPARQL SELECT constraint for "+ShLib.displayStr(valueNode)+" returns "+ShLib.displayStr(value);
+                    msg = "SPARQL SELECT constraint for "+ShLib.displayStr(subject)+" returns "+ShLib.displayStr(value);
                 else
-                    msg = "SPARQL SELECT constraint for "+ShLib.displayStr(valueNode)+" returns row "+row;
+                    msg = "SPARQL SELECT constraint for "+ShLib.displayStr(subject)+" returns row "+row;
             } else {
                 msg = substitute(violationTemplate, row);
             }
@@ -176,11 +180,17 @@ import org.apache.jena.sparql.util.ModelUtils;
             }
             final Path finalRPath = rPath;
             final Node finalValue = value;
-            vCxt.notifyValidationListener(() ->
-                new ConstraintEvaluatedOnSinglePathNodeEvent(vCxt, shape, focusNode, reportConstraint, finalRPath, finalValue, false));
+            vCxt.notifyValidationListener(() -> evaluatedEvent(vCxt, shape, focusNode, reportConstraint, finalRPath, finalValue, false));
             vCxt.reportEntry(msg, shape, focusNode, rPath, value, reportConstraint, /*sh:sourceConstaint*/shape.getShapeNode());
         }
         return false;
+    }
+
+    private static ValidationEvent evaluatedEvent(ValidationContext vCxt, Shape shape, Node focusNode, Constraint constraint,
+                                                  Path path, Node valueNode, boolean valid) {
+        if ( valueNode == null )
+            return new ConstraintEvaluatedOnFocusNodeEvent(vCxt, shape, focusNode, constraint, valid);
+        return new ConstraintEvaluatedOnSinglePathNodeEvent(vCxt, shape, focusNode, constraint, path, valueNode, valid);
     }
 
     private static ElementVisitor eltPrebindingCheckVisitor = new ElementVisitorBase() {
