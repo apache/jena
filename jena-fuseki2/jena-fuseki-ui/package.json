@@ -71,7 +71,7 @@
     "jsdom": "^31.0.0",
     "json-server": "^0.17.4",
     "nodemon": "^3.0.1",
-    "sass-embedded": "^1.97.1",
+    "sass-embedded": "^2.3.0",
     "sinon": "^22.0.0",
     "typescript": "^7.0.2",
     "vite": "^8.0.10",
