@@ -37,6 +37,7 @@ import org.apache.jena.sparql.algebra.op.* ;
 import org.apache.jena.sparql.core.Substitute ;
 import org.apache.jena.sparql.core.Var ;
 import org.apache.jena.sparql.core.VarExprList ;
+import org.apache.jena.sparql.engine.main.VarFinder ;
 import org.apache.jena.sparql.expr.* ;
 
 /**
@@ -132,6 +133,15 @@ public class TransformImplicitLeftJoin extends TransformCopy {
         // semantics of the Left Join
         Collection<Var> lhsVars = OpVars.visibleVars(left);
         Collection<Var> rhsVars = OpVars.visibleVars(right);
+
+        // A variable from the LHS can only replace (or be replaced by) another
+        // if every LHS row binds it. An unbound variable would be bound by the
+        // RHS pattern, whereas the filter on it evaluates to an error.
+        Set<Var> lhsFixed = VarFinder.process(left).getFixed();
+        for (Var v : varsMentioned) {
+            if (lhsVars.contains(v) && !lhsFixed.contains(v))
+                return null;
+        }
 
         // TODO A better approach here would be to build a dependency graph of
         // the implicit joins and use that to inform the order in which they

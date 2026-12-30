@@ -952,6 +952,19 @@ public class TestTransformFilters
                "(minus (bgp (?s ?p ?x)) (table (vars ?x ?p) (row [?x <x>]) (row [?x <y>]) (row [?p <type>]) ))");
     }
 
+    // GH-4643: ?x is unbound in one LHS row so it can not replace ?y in the RHS.
+    @Test public void implicitLeftJoin_unboundLeftVar() {
+        testOp("(leftjoin (table (vars ?x) (row [?x <a>]) (row)) (bgp (?y <p> ?r)) (sameTerm ?x ?y))",
+               t_implicitLeftJoin,
+               (String[])null);
+    }
+
+    @Test public void implicitLeftJoin_boundLeftVar() {
+        testOp("(leftjoin (table (vars ?x) (row [?x <a>])) (bgp (?y <p> ?r)) (sameTerm ?x ?y))",
+               t_implicitLeftJoin,
+               "(leftjoin (table (vars ?x) (row [?x <a>])) (assign ((?y ?x)) (bgp (?x <p> ?r))))");
+    }
+
     @Test public void inequality11() {
         // Other filter conditions should be preserved
         testOp("(filter ((!= ?x <x>) (> ?x 10)) (bgp ( ?s ?p ?x)) )",
