@@ -60,7 +60,8 @@ public class NodeTableTRDF extends NodeTableNative {
 
     @Override
     protected NodeId writeNodeToTable(Node node) {
-        RDF_Term term = ThriftConvert.convert(node, true);
+        // Value encoding loses derived datatypes and lexical forms.
+        RDF_Term term = ThriftConvert.convert(node, false);
         try {
             long x = diskFile.length();
             // Paired : [*]
