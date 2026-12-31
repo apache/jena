@@ -29,6 +29,7 @@ import org.junit.runners.Suite;
     TestShexSyntax.class,
     TestShexSyntaxBad.class,
     TestShexValidation.class,
+    TestShexEval.class,
     TestShexShapeMapSyntax.class,
     TestShexPrintShexC.class
 })
