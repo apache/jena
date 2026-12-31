@@ -187,15 +187,13 @@ public class RDFPatchReaderText implements PatchProcessor {
         }
     }
 
-    private final static String bNodeLabelStart = "_:";
     private static Node tokenToNode(Token token) {
         if ( token.isIRI() )
             // URI or <_:...>
             return RiotLib.createIRIorBNode(token.getImage());
         if ( token.isBNode() ) {
-            // Blank node as _:...
-            String label = token.getImage().substring(bNodeLabelStart.length()-1);
-            return NodeFactory.createBlankNode(label);
+            // Blank node as _:... - TokenizerText has already stripped "_:".
+            return NodeFactory.createBlankNode(token.getImage());
         }
         Node node = token.asNode();
         if ( node == null )
