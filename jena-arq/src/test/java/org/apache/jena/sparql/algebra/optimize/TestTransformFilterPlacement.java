@@ -1158,6 +1158,64 @@ public class TestTransformFilterPlacement {
         test(in, out);
     }
 
+    // GH-4642: ?x is not bound in every row of the table so the optional part can bind it.
+    @Test public void place_leftjoin_table_undef_1() {
+        testNoChange("""
+            (filter (! (bound ?x))
+              (leftjoin
+                (table (vars ?x) (row) (row [?x 1]))
+                (bgp (:s :p ?x))
+            ))
+            """);
+    }
+
+    @Test public void place_leftjoin_table_undef_2() {
+        // Every row has a value for ?x, but not for ?y.
+        String in = """
+            (filter (exprlist (bound ?x) (bound ?y))
+              (leftjoin
+                (table (vars ?x ?y) (row [?x 1]) (row [?x 2] [?y 3]))
+                (bgp (?x :p ?y))
+            ))
+            """;
+        String out = """
+            (filter (bound ?y)
+              (leftjoin
+                (filter (bound ?x) (table (vars ?x ?y) (row [?x 1]) (row [?x 2] [?y 3])))
+                (bgp (?x :p ?y))
+            ))
+            """;
+        test(in, out);
+    }
+
+    @Test public void place_conditional_table_undef() {
+        testNoChange("""
+            (filter (! (bound ?x))
+              (conditional
+                (table (vars ?x) (row) (row [?x 1]))
+                (bgp (:s :p ?x))
+            ))
+            """);
+    }
+
+    @Test public void place_sequence_table_undef() {
+        // GH-4593: placed once the BGP has given ?x a value in every row.
+        String in = """
+            (filter (bound ?x)
+              (sequence
+                (table (vars ?x) (row) (row [?x 1]))
+                (bgp (:s :p ?x))
+            ))
+            """;
+        String out = """
+            (sequence
+              (table (vars ?x) (row) (row [?x 1]))
+              (filter (bound ?x) (bgp (:s :p ?x)))
+            )
+            """;
+        test(in, out);
+    }
+
     public static void testNoChange(String input) {
         test(input, null);
     }
