@@ -137,8 +137,8 @@ public class BinaryDataFileRandomAccess implements BinaryDataFile {
 
     @Override
     public long length() {
-        try { return file.length();}
-        catch (IOException ex) { IO.exception(ex); return -1 ;}
+        checkOpen();
+        return writePosition;
     }
 
     protected void switchToReadMode() {
