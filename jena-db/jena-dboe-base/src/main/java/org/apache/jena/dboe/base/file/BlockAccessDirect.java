@@ -28,7 +28,6 @@ import java.nio.ByteBuffer;
 
 import org.apache.jena.atlas.lib.FileOps;
 import org.apache.jena.dboe.base.block.Block;
-import org.apache.jena.dboe.sys.FileLib;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -103,7 +102,11 @@ public class BlockAccessDirect extends BlockAccessBase
 
     @Override
     protected void _resetAllocBoundary(long boundary) {
-        FileLib.truncate(file, filePosition(boundary));
+        // Do not truncate the file. When a database is opened, this is called with the
+        // boundary from the state file before journal recovery, and blocks beyond it
+        // may belong to a committed transaction that is about to be recovered.
+        // Space past the boundary is reused by later allocations, as in
+        // BlockAccessMapped.
     }
 
     @Override

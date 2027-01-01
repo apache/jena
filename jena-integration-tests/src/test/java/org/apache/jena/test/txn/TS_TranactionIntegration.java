@@ -27,6 +27,7 @@ import org.junit.platform.suite.api.Suite;
 @Suite
 @SelectClasses({
     TestDataset2Graph.class
+    , TestTDB2RecoveryAfterCommitPoint.class
 })
 
 public class TS_TranactionIntegration {
