@@ -291,8 +291,7 @@ public class TransactionCoordinator implements TransactionalSystemControl {
 
     private /*public*/ void recovery() {
 
-        Iterator<JournalEntry> iter = journal.entries();
-        if ( ! iter.hasNext() ) {
+        if ( journal.isEmpty() ) {
             components.forEachComponent(c -> c.cleanStart());
             return;
         }
@@ -304,20 +303,29 @@ public class TransactionCoordinator implements TransactionalSystemControl {
 
         List<JournalEntry> entries = new ArrayList<>();
 
-        iter.forEachRemaining( entry -> {
-            switch(entry.getType()) {
-                case ABORT :
-                    entries.clear();
-                    break;
-                case COMMIT :
-                    recover(entries);
-                    entries.clear();
-                    break;
-                case REDO : case UNDO :
-                    entries.add(entry);
-                    break;
-            }
-        });
+        try {
+            journal.entries().forEachRemaining( entry -> {
+                switch(entry.getType()) {
+                    case ABORT :
+                        entries.clear();
+                        break;
+                    case COMMIT :
+                        recover(entries);
+                        entries.clear();
+                        break;
+                    case REDO : case UNDO :
+                        entries.add(entry);
+                        break;
+                }
+            });
+        } catch (TransactionException ex) {
+            // Unreadable entry. If there is a commit record later, then this is damage to
+            // a transaction that may have committed. Otherwise, the system stopped while
+            // writing the journal and that transaction did not commit.
+            if ( ! journal.isUnreadableTail(ex) )
+                throw ex;
+            SysLog.warn("Journal: incomplete last transaction discarded: "+ex.getMessage());
+        }
 
         components.forEachComponent(c -> c.finishRecovery());
         journal.reset();
@@ -852,7 +860,9 @@ public class TransactionCoordinator implements TransactionalSystemControl {
 
     /*package*/ void executePrepare(Transaction transaction) {
         // Do here because it needs access to the journal.
+        checkNotShutdown();
         notifyPrepareStart(transaction);
+        journal.startWrite();
         transaction.getComponents().forEach(sysTrans -> {
             ByteBuffer data = sysTrans.commitPrepare();
             if ( data != null ) {
@@ -871,10 +881,8 @@ public class TransactionCoordinator implements TransactionalSystemControl {
             return;
         }
         // Writer
-        journal.startWrite();
         try {
             executeCommitWriter(transaction, commit, finish, sysabort);
-            journal.commitWrite();
         } catch (TransactionException ex) {
             throw ex;
         } catch (Throwable th) {
@@ -890,6 +898,7 @@ public class TransactionCoordinator implements TransactionalSystemControl {
                 // *** COMMIT POINT
                 journal.writeJournal(JournalEntry.COMMIT);
                 journal.sync();
+                journal.commitWrite();
                 // *** COMMIT POINT
             }
             // Some low level system error - probably a sign of something serious like disk error.
@@ -930,7 +939,7 @@ public class TransactionCoordinator implements TransactionalSystemControl {
 
             // Now run the Transactions commit actions.
             commit.run();
-            journal.truncate(0);
+            journal.reset();
             // and tell the Transaction it's finished.
             finish.run();
             // Bump global serialization point
@@ -985,7 +994,13 @@ public class TransactionCoordinator implements TransactionalSystemControl {
 
     /*package*/ void executeAbort(Transaction transaction, Runnable abort) {
         notifyAbortStart(transaction);
-        abort.run();
+        try {
+            abort.run();
+        } finally {
+            if ( transaction.isWriteTxn() )
+                // Remove any entries from "prepare".
+                journal.endWrite();
+        }
         notifyAbortFinish(transaction);
     }
 
