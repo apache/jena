@@ -48,6 +48,9 @@ import org.apache.jena.util.XML10Char;
  * From <a href="https://www.w3.org/TR/xpath-functions/#casting">XPath and XQuery Functions and Operators</a>
  * v3.1
  *
+ * Integer casts to xsd:string use the canonical lexical form, unlike STR,
+ * which preserves the original lexical form.
+ *
  * @see FunctionCastXSD
  */
 public class CastXSD {
@@ -287,6 +290,9 @@ public class CastXSD {
 
     private static NodeValue castToString(NodeValue nv, XSDDatatype castType) {
         // https://www.w3.org/TR/xpath-functions/#casting-to-string
+        if ( nv.isInteger() )
+            return NodeValue.makeString(nv.getInteger().toString());
+
         if ( isDecimal(nv) ) {
             BigDecimal bd = nv.getDecimal();
             String str = XSDNumUtils.canonicalDecimalStrNoIntegerDot(bd);
