@@ -1373,6 +1373,12 @@ public class XSDFuncOp
     /** Return a XMLGregorianCalendar appropriate for XSD comparision */
     private static XMLGregorianCalendar getXMLGregorianCalendarXSD(NodeValue nv) {
         XMLGregorianCalendar dt = nv.getDateTime();
+        if ( nv.isDate()) {
+            // Compare the starting instants. Without a time, the timezone
+            // adjustment in XMLGregorianCalendar.compare only moves the day.
+            dt.setTime(0, 0, 0);
+            return dt;
+        }
         if ( nv.isTime()) {
             if ( dt.getHour() == 24 )
                 // Normalize "24:00:00"

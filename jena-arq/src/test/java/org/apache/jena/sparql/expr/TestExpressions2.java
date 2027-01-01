@@ -120,6 +120,16 @@ public class TestExpressions2
     @Test public void nan_cmp_40()              { eval("'NaN'^^xsd:double > 'NaN'^^xsd:float", false); }
     @Test public void nan_cmp_41()              { eval("'NaN'^^xsd:double < 'NaN'^^xsd:float", false); }
 
+    // Dates are compared by the instant at which the day starts.
+    @Test public void date_tz_01()              { eval("'2026-01-01+01:00'^^xsd:date = '2026-01-01+02:00'^^xsd:date", false); }
+    @Test public void date_tz_02()              { eval("'2026-01-01+01:00'^^xsd:date > '2026-01-01+02:00'^^xsd:date", true); }
+    @Test public void date_tz_03()              { eval("'2026-01-02+14:00'^^xsd:date < '2026-01-01-14:00'^^xsd:date", true); }
+    @Test public void date_tz_04()              { eval("'2026-01-02+12:00'^^xsd:date = '2026-01-01-12:00'^^xsd:date", true); }
+    @Test public void date_tz_05()              { eval("'2026-01-01Z'^^xsd:date = '2026-01-01+00:00'^^xsd:date", true); }
+    @Test public void date_tz_06()              { eval("'2026-01-01'^^xsd:date < '2026-01-02Z'^^xsd:date", true); }
+    @Test public void date_tz_07()              { assertThrows(ExprEvalException.class, ()-> eval("'2026-01-01'^^xsd:date < '2026-01-01Z'^^xsd:date") ); }
+    @Test public void date_tz_08()              { eval("'2025-12-31'^^xsd:date < '2026-01-01+01:00'^^xsd:date", true); }
+
     @Test public void gregorian_cast_01()       { eval("xsd:gYear('2010-03-22'^^xsd:date) = '2010'^^xsd:gYear", true ); }
 
     // GH-4297: Signed zero compares equal by value for float, double, and promoted numbers.
