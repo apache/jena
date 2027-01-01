@@ -155,7 +155,8 @@ public class TransformFilterImplicitJoin extends TransformCopy {
 
         	// In the case where both sides were invalid we'll have a table empty
         	// operator at this point and can return immediately
-        	if (op instanceof OpTable) return op;
+        	// A side that is left may itself be a table, which still needs the filter.
+        	if (op instanceof OpTable opTable && opTable.getTable().isEmpty()) return op;
         }
 
         // ---- Transform

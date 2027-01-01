@@ -560,6 +560,14 @@ public class TestTransformFilters
                "(union (bgp (triple ?a :p :o1)) (assign ((?a ?b)) (bgp (triple ?b :p ?b))))");
     }
 
+    @Test public void implicitJoinUnion08() {
+        // The right branch can never match and is dropped, but the VALUES table
+        // that is left still needs the filter.
+        testOp("(filter (sameTerm ?a ?b) (union (table (vars ?a ?b) (row [?a <x>] [?b <y>])) (table (vars ?a) (row [?a <z>]))))",
+               t_implicitJoin,
+               (String[])null);
+    }
+
     @Test public void implicitLeftJoin01() {
         // Possible to optimize some cases where it's an implicit left join
 
