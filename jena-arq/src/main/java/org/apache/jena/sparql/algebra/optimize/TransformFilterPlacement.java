@@ -837,7 +837,8 @@ public class TransformFilterPlacement extends TransformCopy {
 
     private Placement placeTable(ExprList exprs, OpTable input) {
         exprs = ExprList.copy(exprs) ;
-        Op op = insertAnyFilter$(exprs, input.getTable().getVars(), input) ;
+        // Not the table header: a variable can be UNDEF in some rows.
+        Op op = insertAnyFilter$(exprs, fixedVars(input), input) ;
         return result(op, exprs) ;
     }
 

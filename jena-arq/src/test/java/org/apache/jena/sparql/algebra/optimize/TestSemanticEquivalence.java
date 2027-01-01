@@ -129,6 +129,77 @@ public class TestSemanticEquivalence {
         testAsAlgebra(alg1, implJoin, ARQ.optFilterImplicitJoin, 0);
     }
 
+    // GH-4593
+    @Test
+    public void filterPlacementValuesUndef1() {
+        String query = """
+            SELECT * WHERE {
+                VALUES ?s { <http://a> <http://c> }
+                OPTIONAL { ?s <http://p2> ?v }
+                FILTER(bound(?v))
+                VALUES ?v { UNDEF 0 }
+            }
+            """;
+        // From UNDEF: (a, "object"). From 0: (c, 0)
+        test(query, implJoin, ARQ.optFilterPlacement, 2);
+    }
+
+    // GH-4593
+    @Test
+    public void filterPlacementValuesUndef2() {
+        // Duplicate row: matched by UNDEF and by "object"
+        String query = """
+            SELECT * WHERE {
+                VALUES ?s { <http://a> <http://b> }
+                OPTIONAL { ?s <http://p2> ?v }
+                FILTER(isLiteral(?v))
+                VALUES ?v { UNDEF 'object' }
+            }
+            """;
+        test(query, implJoin, ARQ.optFilterPlacement, 4);
+    }
+
+    // GH-4642
+    @Test
+    public void filterPlacementValuesUndefOptional1() {
+        String query = """
+            SELECT * WHERE {
+                VALUES ?x { UNDEF }
+                OPTIONAL { VALUES ?x { <http://a> } }
+                FILTER(!bound(?x))
+            }
+            """;
+        test(query, implJoin, ARQ.optFilterPlacement, 0);
+    }
+
+    // GH-4642
+    @Test
+    public void filterPlacementValuesUndefOptional2() {
+        // UNDEF row: ?v is "object" for a and b. 0 row: no match, ?v stays 0.
+        String query = """
+            SELECT * WHERE {
+                VALUES ?v { UNDEF 0 }
+                OPTIONAL { ?s <http://p2> ?v }
+                FILTER(bound(?v))
+            }
+            """;
+        test(query, implJoin, ARQ.optFilterPlacement, 3);
+    }
+
+    // GH-4593
+    @Test
+    public void filterPlacementValuesUndefJoin() {
+        // No OPTIONAL. UNDEF row: ?v is "object" for a and b.
+        String query = """
+            SELECT * WHERE {
+                VALUES ?v { UNDEF 0 }
+                ?s <http://p2> ?v
+                FILTER(bound(?v))
+            }
+            """;
+        test(query, implJoin, ARQ.optFilterPlacement, 2);
+    }
+
     @Test
     public void implicitLeftJoinEvaluation1() {
         String query = "SELECT * WHERE { ?x <http://p1> ?o1 . OPTIONAL { ?y <http://p2> ?o2 . FILTER(?x = ?y) } }";
