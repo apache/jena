@@ -50,6 +50,7 @@ import org.apache.jena.fuseki.main.sys.TestFusekiModules;
   , TestFusekiDatasetSharing.class
 
   , TestFileUpload.class
+  , TestIncompleteRequest.class
   , TestAuthQuery.class
   , TestAuthUpdate.class
   , TestHttpOperations.class

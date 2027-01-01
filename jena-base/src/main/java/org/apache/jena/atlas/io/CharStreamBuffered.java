@@ -23,7 +23,6 @@ package org.apache.jena.atlas.io;
 
 import static org.apache.jena.atlas.io.IO.EOF;
 
-import java.io.EOFException;
 import java.io.IOException;
 import java.io.Reader;
 
@@ -85,10 +84,10 @@ public final class CharStreamBuffered extends CharStreamReader {
                 return -1;
             try {
                 return reader.read(array);
-            } catch (EOFException ex) {
-                close();
-                return -1;
             } catch (IOException ex) {
+                // This includes EOFException. The normal end of input is read() returning -1.
+                // EOFException means the input was cut short, e.g. a truncated gzip file
+                // or an HTTP request body where the client disconnected.
                 close();
                 IO.exception(ex);
                 return -1;
