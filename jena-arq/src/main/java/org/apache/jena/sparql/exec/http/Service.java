@@ -34,6 +34,7 @@ import org.apache.jena.atlas.logging.FmtLog;
 import org.apache.jena.atlas.logging.Log;
 import org.apache.jena.atlas.net.Host;
 import org.apache.jena.atlas.web.HttpException;
+import org.apache.jena.graph.Triple;
 import org.apache.jena.http.HttpEnv;
 import org.apache.jena.http.RegistryHttpClient;
 import org.apache.jena.query.*;
@@ -43,7 +44,13 @@ import org.apache.jena.sparql.SystemARQ ;
 import org.apache.jena.sparql.algebra.Op ;
 import org.apache.jena.sparql.algebra.OpAsQuery ;
 import org.apache.jena.sparql.algebra.OpVars;
+import org.apache.jena.sparql.algebra.OpVisitorBase;
+import org.apache.jena.sparql.algebra.op.OpBGP;
+import org.apache.jena.sparql.algebra.op.OpGroup;
+import org.apache.jena.sparql.algebra.op.OpOrder;
 import org.apache.jena.sparql.algebra.op.OpService ;
+import org.apache.jena.sparql.algebra.op.OpTriple;
+import org.apache.jena.sparql.algebra.walker.Walker;
 import org.apache.jena.sparql.core.Var;
 import org.apache.jena.sparql.engine.QueryIterator ;
 import org.apache.jena.sparql.engine.Rename;
@@ -218,14 +225,20 @@ public class Service {
         // Any variables that reappear should be internal ones that were hidden
         // by renaming in the first place.
         //
-        // Any substitution is also safe because it replaces variables by
-        // values.
-        //
         // It is safer to rename/unrename than skipping SERVICE during rename
         // to avoid substituting hidden variables.
 
-        Op opRestored = Rename.reverseVarRename(opRemote, true);
-        query = OpAsQuery.asQuery(opRestored);
+        Op opRestored;
+        try {
+            opRestored = Rename.reverseVarRename(opRemote, true);
+            Walker.walk(opRestored, checkServiceTriples);
+            query = OpAsQuery.asQuery(opRestored);
+        } catch (QueryExceptionHTTP ex) {
+            throw ex;
+        } catch (RuntimeException ex) {
+            throw QueryExceptionHTTP.rewrap(HttpException.error("Cannot prepare SERVICE query: " + ex.getMessage(), ex));
+        }
+
         // Transforming: Same object means "no change"
         boolean requiresRemapping = false;
         Map<Var, Var> varMapping = null;
@@ -289,6 +302,46 @@ public class Service {
             throw QueryExceptionHTTP.rewrap(ex);
         }
     }
+
+    // Check substituted triples, including patterns in EXISTS and NOT EXISTS.
+    private static final OpVisitorBase checkServiceTriples = new OpVisitorBase() {
+        @Override
+        public void visit(OpBGP op) {
+            for ( Triple triple : op.getPattern() )
+                check(triple);
+        }
+
+        @Override
+        public void visit(OpTriple op) {
+            check(op.getTriple());
+        }
+
+        // Walker visits the sub-op, but not the expressions in sort conditions
+        // or aggregate arguments. These can contain EXISTS patterns too.
+        @Override
+        public void visit(OpOrder op) {
+            var walker = Walker.createWalker(this, null);
+            for ( var condition : op.getConditions() )
+                walker.walk(condition.getExpression());
+        }
+
+        @Override
+        public void visit(OpGroup op) {
+            var walker = Walker.createWalker(this, null);
+            for ( var aggregate : op.getAggregators() )
+                walker.walk(aggregate.getAggregator().getExprList());
+        }
+
+        private void check(Triple triple) {
+            var predicate = triple.getPredicate();
+            if ( !predicate.isURI() && !predicate.isVariable() )
+                throw new QueryExecException("Invalid predicate in SERVICE pattern");
+            // Blank nodes written in query patterns are represented by variables.
+            // A concrete blank node is local and cannot identify a node at the endpoint.
+            if ( triple.getSubject().isBlank() || triple.getObject().isBlank() )
+                throw new QueryExecException("Local blank node in SERVICE pattern");
+        }
+    };
 
     private static HttpClient chooseHttpClient(String serviceURL, Context context) {
         // [QExec] Done in HttpLib?

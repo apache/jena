@@ -43,19 +43,23 @@ import org.apache.jena.atlas.logging.LogCtl;
 import org.apache.jena.fuseki.Fuseki;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
-import org.apache.jena.graph.Triple;
 import org.apache.jena.http.sys.HttpRequestModifier;
 import org.apache.jena.http.sys.RegistryRequestModifier;
 import org.apache.jena.query.*;
 import org.apache.jena.rdflink.RDFLink;
 import org.apache.jena.rdflink.RDFLinkFactory;
+import org.apache.jena.sparql.ARQNotImplemented;
 import org.apache.jena.sparql.algebra.Algebra;
 import org.apache.jena.sparql.algebra.Op;
 import org.apache.jena.sparql.algebra.op.OpBGP;
+import org.apache.jena.sparql.algebra.op.OpNull;
 import org.apache.jena.sparql.algebra.op.OpService;
+import org.apache.jena.sparql.algebra.op.OpTriple;
 import org.apache.jena.sparql.core.BasicPattern;
 import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.DatasetGraphZero;
+import org.apache.jena.sparql.core.Substitute;
+import org.apache.jena.sparql.core.Var;
 import org.apache.jena.sparql.engine.QueryIterator;
 import org.apache.jena.sparql.engine.binding.Binding;
 import org.apache.jena.sparql.engine.http.QueryExceptionHTTP;
@@ -200,6 +204,98 @@ public class TestService {
         }
     }
 
+    // GH-2995: a literal cannot be used as a predicate after substitution.
+    @Test public void service_literal_predicate() {
+        String query = "SELECT * { VALUES ?p { 'literal' } SERVICE <"+SERVICE+"> { ?s ?p ?o } }";
+        checkRejectedQuery(query);
+    }
+
+    // GH-2994: a local blank node must not become a pattern variable at the endpoint.
+    @Test public void service_bound_blank_node() {
+        String query = "SELECT * { BIND(BNODE() AS ?b) SERVICE <"+SERVICE+"> { ?s <urn:p> ?b } }";
+        checkRejectedQuery(query);
+    }
+
+    private static void checkRejectedQuery(String query) {
+        AtomicInteger requests = new AtomicInteger();
+        runWithModifier(SERVICE, (params, headers) -> requests.incrementAndGet(), () -> {
+            try ( QueryExec qExec = QueryExec.dataset(localDataset()).query(query).build() ) {
+                QueryExceptionHTTP ex = assertThrows(QueryExceptionHTTP.class, () -> qExec.select().hasNext());
+                assertInstanceOf(QueryExecException.class, ex.getCause());
+            }
+        });
+        assertEquals(0, requests.get());
+    }
+
+    @Test public void service_pattern_blank_node() {
+        DatasetGraph dsg = env.dsg();
+        dsg.executeWrite(() -> dsg.add(SSE.parseQuad("(_ <urn:s> <urn:p> <urn:o>)")));
+        String query = "SELECT * { SERVICE <"+SERVICE+"> { ?s <urn:p> [] } }";
+        try ( QueryExec qExec = QueryExec.dataset(localDataset()).query(query).build() ) {
+            RowSet rs = qExec.select();
+            assertEquals(NodeFactory.createURI("urn:s"), rs.next().get("s"));
+            assertFalse(rs.hasNext());
+        }
+    }
+
+    @Test public void service_literal_predicate_silent() {
+        DatasetGraph dsg = env.dsg();
+        dsg.executeWrite(() -> dsg.add(SSE.parseQuad("(_ <urn:s> <urn:p> <urn:o>)")));
+        String query = "SELECT * { VALUES ?p { 'literal' <urn:p> } SERVICE SILENT <"+SERVICE+"> { ?s ?p ?o } }";
+        logOnlyErrors(ServiceExecutorHttp.class, () -> {
+            try ( QueryExec qExec = QueryExec.dataset(localDataset()).query(query).build() ) {
+                List<Binding> rows = qExec.select().stream().toList();
+                assertEquals(2, rows.size());
+                Binding input = rows.stream().filter(b -> b.get("p").isLiteral()).findFirst().orElseThrow();
+                assertEquals(NodeFactory.createLiteralString("literal"), input.get("p"));
+                assertEquals(1, input.size());
+                Binding match = rows.stream().filter(b -> b.get("p").isURI()).findFirst().orElseThrow();
+                assertEquals(NodeFactory.createURI("urn:p"), match.get("p"));
+                assertEquals(NodeFactory.createURI("urn:s"), match.get("s"));
+                assertEquals(NodeFactory.createURI("urn:o"), match.get("o"));
+            }
+        });
+    }
+
+    @Test public void service_rejects_invalid_triple() {
+        Op subOp = new OpTriple(SSE.parseTriple("(?s 'literal' ?o)"));
+        assertInstanceOf(QueryExecException.class, serviceFailure(subOp).getCause());
+    }
+
+    @Test public void service_literal_predicate_in_exists() {
+        Op subOp = SSE.parseOp("(filter (exists (bgp (?s 'literal' ?o))) (table unit))");
+        assertInstanceOf(QueryExecException.class, serviceFailure(subOp).getCause());
+    }
+
+    @Test public void service_literal_predicate_not_exists() {
+        Op subOp = SSE.parseOp("(filter (notexists (bgp (?s 'literal' ?o))) (table unit))");
+        assertInstanceOf(QueryExecException.class, serviceFailure(subOp).getCause());
+    }
+
+    @Test public void service_exists_in_order_by() {
+        checkSubstitutedPattern("SELECT ?s { ?s <urn:p> ?o } ORDER BY (EXISTS { ?u ?p ?v })");
+    }
+
+    @Test public void service_exists_in_aggregate() {
+        checkSubstitutedPattern("SELECT (COUNT(IF(EXISTS { ?u ?p ?v }, 1, 2)) AS ?n) { ?s <urn:p> ?o }");
+    }
+
+    private static void checkSubstitutedPattern(String query) {
+        Op op = Algebra.compile(QueryFactory.create(query));
+        Op subOp = Substitute.substitute(op, Var.alloc("p"), NodeFactory.createLiteralString("literal"));
+        assertInstanceOf(QueryExecException.class, serviceFailure(subOp).getCause());
+    }
+
+    @Test public void service_query_conversion_failure() {
+        // OpAsQuery does not support OpNull.
+        assertInstanceOf(ARQNotImplemented.class, serviceFailure(OpNull.create()).getCause());
+    }
+
+    private static QueryExceptionHTTP serviceFailure(Op subOp) {
+        OpService op = new OpService(NodeFactory.createURI(SERVICE), subOp, false);
+        return assertThrows(QueryExceptionHTTP.class, () -> Iter.count(Service.exec(op, minimalContext())));
+    }
+
     @Test public void service_query_silent_no_service() {
         logOnlyErrors(ServiceExecutorHttp.class, ()->{
             DatasetGraph dsg = env.dsg();
@@ -266,10 +362,8 @@ public class TestService {
 
     private static void execTestTimeout(Context context) {
         String SERVICE_EX = "http://example.com:40000/";
-        BasicPattern basicPattern = new BasicPattern();
-        basicPattern.add(Triple.ANY);
         Node serviceNode = NodeFactory.createURI(SERVICE_EX);
-        OpService opService = new OpService(serviceNode, new OpBGP(basicPattern), false);
+        OpService opService = new OpService(serviceNode, new OpBGP(bgp), false);
         try {
             Service.exec(opService, context);
             fail("Expected QueryExceptionHTTP");
