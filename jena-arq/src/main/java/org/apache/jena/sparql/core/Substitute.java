@@ -22,6 +22,7 @@
 package org.apache.jena.sparql.core;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -33,14 +34,18 @@ import org.apache.jena.sparql.algebra.Transform;
 import org.apache.jena.sparql.algebra.TransformCopy;
 import org.apache.jena.sparql.algebra.Transformer;
 import org.apache.jena.sparql.algebra.op.*;
+import org.apache.jena.sparql.algebra.table.Table1;
 import org.apache.jena.sparql.engine.binding.Binding;
+import org.apache.jena.sparql.engine.binding.BindingBuilder;
 import org.apache.jena.sparql.engine.binding.BindingFactory;
 import org.apache.jena.sparql.engine.iterator.QueryIterLateral;
 import org.apache.jena.sparql.expr.Expr;
 import org.apache.jena.sparql.expr.ExprList;
+import org.apache.jena.sparql.path.PathLib;
 import org.apache.jena.sparql.pfunction.PropFuncArg;
 import org.apache.jena.sparql.syntax.syntaxtransform.QueryTransformOps;
 import org.apache.jena.sparql.syntax.syntaxtransform.UpdateTransformOps;
+import org.apache.jena.sparql.util.VarUtils;
 
 /**
  * Substitution in SPARQL algebra.
@@ -285,7 +290,35 @@ public class Substitute {
 
         @Override
         public Op transform(OpPath opPath) {
-            return new OpPath(substitute(opPath.getTriplePath(), binding));
+            TriplePath triplePath = opPath.getTriplePath();
+            TriplePath triplePath2 = substitute(triplePath, binding);
+            if ( triplePath2 != triplePath && ! triplePath.isTriple()
+                 && PathLib.isZeroLengthInGraph(triplePath.getSubject(), triplePath.getPath(), triplePath.getObject()) ) {
+                // Replacing a variable by its value would turn it into an RDF term written in
+                // the path, and that matches itself even if it is not in the graph.
+                // Keep the variables and provide the values as data.
+                Op op = valuesThenPath(opPath, binding);
+                if ( op != null )
+                    return op;
+            }
+            return new OpPath(triplePath2);
+        }
+
+        /** "VALUES" for the variables of the path, then the path. Null if a variable is replaced by a pattern. */
+        private static Op valuesThenPath(OpPath opPath, Binding binding) {
+            Set<Var> vars = new LinkedHashSet<>();
+            VarUtils.addVarsFromTriplePath(vars, opPath.getTriplePath());
+            BindingBuilder builder = BindingFactory.builder();
+            for ( Var var : vars ) {
+                Node value = binding.get(var);
+                if ( value == null )
+                    continue;
+                if ( ! value.isConcrete() )
+                    // Variable renaming.
+                    return null;
+                builder.add(var, value);
+            }
+            return OpSequence.create(OpTable.create(new Table1(builder.build())), opPath);
         }
 
         @Override

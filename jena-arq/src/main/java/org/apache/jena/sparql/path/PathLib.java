@@ -118,6 +118,8 @@ public class PathLib
 
     public static QueryIterator execTriplePath(Binding binding, Node s, Path path, Node o, ExecutionContext execCxt) {
         Explain.explain(s, path, o, execCxt.getContext()) ;
+        // Before substitution: whether a zero-length match must be a node of the graph.
+        boolean zeroLengthInGraph = isZeroLengthInGraph(s, path, o);
         // Deep substitution - this also substitutes inside triple terms with variables.
         s = Substitute.substitute(s, binding) ;
         o = Substitute.substitute(o, binding) ;
@@ -141,7 +143,7 @@ public class PathLib
 
         // Both ends are concrete terms.
         if ( !sPattern && !oPattern )
-            return evalGroundedPath(binding, graph, s, path, o, path.hasZeroLengthComponent(), execCxt);
+            return evalGroundedPath(binding, graph, s, path, o, zeroLengthInGraph, execCxt);
 
         // One end a pattern, one end a concrete term.
         if ( sPattern ) {
@@ -152,7 +154,25 @@ public class PathLib
             iter = PathEval.eval(graph, s, path, execCxt.getContext());
             endNode = o;
         }
+        if ( zeroLengthInGraph ) {
+            Node startNode = sPattern ? o : s;
+            if ( ! isNodeInGraph(graph, startNode) )
+                iter = Iter.filter(iter, n -> ! n.sameValueAs(startNode));
+        }
         return evalGroundedOneEnd(binding, iter, endNode, execCxt);
+    }
+
+    /**
+     * Whether the zero-length matches of a path are restricted to the nodes of the graph.
+     * <p>
+     * In SPARQL, a path with a variable at both ends matches zero-length paths only at
+     * nodes(G), whatever value the rest of the query gives to the variables. If one end
+     * is written as an RDF term, that term matches itself, in the graph or not.
+     * <p>
+     * This must be asked of the path as written, before variables are replaced by values.
+     */
+    public static boolean isZeroLengthInGraph(Node s, Path path, Node o) {
+        return ! s.isConcrete() && ! o.isConcrete() && path.hasZeroLengthComponent();
     }
 
     /**
@@ -188,7 +208,7 @@ public class PathLib
     // Subject and object are nodes.
     private static QueryIterator evalGroundedPath(Binding binding,
                                                   Graph graph, Node subject, Path path, Node object,
-                                                  boolean pathHasZeroLength, ExecutionContext execCxt) {
+                                                  boolean zeroLengthInGraph, ExecutionContext execCxt) {
         Iterator<Node> iter = PathEval.eval(graph, subject, path, execCxt.getContext()) ;
         // Now count the number of matches.
 
@@ -199,10 +219,9 @@ public class PathLib
                 count++ ;
         }
 
-        // SPARQL requires zero-length path endpoints to exist in nodes(G); suppress spurious
-        // zero-step matches when subject is absent from the active graph.
+        // Suppress spurious zero-step matches when subject is absent from the active graph.
         if ( count > 0 && subject.sameValueAs(object)
-                && pathHasZeroLength && !isNodeInGraph(graph, subject) )
+                && zeroLengthInGraph && !isNodeInGraph(graph, subject) )
             count = 0;
 
         return new QueryIterYieldN(count, binding, execCxt) ;
