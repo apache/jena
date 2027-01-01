@@ -24,6 +24,8 @@ package org.apache.jena.shacl.parser;
 import static org.apache.jena.shacl.lib.ShLib.displayStr;
 
 import java.util.*;
+import java.util.function.Function;
+
 import org.apache.jena.atlas.lib.NotImplemented;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
@@ -146,12 +148,10 @@ public class Constraints {
     }
 
     /**
-     * Entry point. Process all triples of a specific shape node (subject). Has
-     * access to map of parsed shapes so it can recursively call back into the shapes
-     * parser at when the constraint uses other shapes
-     * (sh:and/sh:or/sh:not/sh:xone.sh:node).
+     * Entry point. Process all triples of a specific shape node (subject), using
+     * the supplied parser when a constraint refers to another shape.
      */
-    /*package*/ static List<Constraint> parseConstraints(Graph shapesGraph, Node shape, Map<Node, Shape> parsed, Set<Node> traversed) {
+    /*package*/ static List<Constraint> parseConstraints(Graph shapesGraph, Node shape, Function<Node, Shape> parseShape) {
         List<Constraint> constraints = new ArrayList<>();
         Iterator<Triple> iter = G.find(shapesGraph, shape, null, null);
         iter.forEachRemaining(t -> {
@@ -163,7 +163,7 @@ public class Constraints {
                 return;
             Node s = t.getSubject();
             Node o = t.getObject();
-            Constraint c = parseConstraint(shapesGraph, s, p, o, parsed, traversed);
+            Constraint c = parseConstraint(shapesGraph, s, p, o, parseShape);
             if ( c != null )
                 constraints.add(c);
         });
@@ -174,37 +174,37 @@ public class Constraints {
      * The translate of an RDF triple into a {@link Constraint}.
      * Constraints require more that just the triple being inspected.
      */
-    private static Constraint parseConstraint(Graph g, Node s, Node p, Node o, Map<Node, Shape> parsed, Set<Node> traversed) {
+    private static Constraint parseConstraint(Graph g, Node s, Node p, Node o, Function<Node, Shape> parseShape) {
         // Test for single triple constraints.
         ConstraintMaker maker = dispatch.get(p);
         if ( maker != null )
             return maker.make(g, s, p, o);
 
-        // These require the "parsed" map.
+        // These refer to other shapes.
         if ( p.equals(SHACL.not) ) {
-            Shape shape = ShapesParser.parseShapeStep(traversed, parsed, g, o);
+            Shape shape = parseShape.apply(o);
             return new ShNot(shape);
         }
 
         if ( p.equals(SHACL.or) ) {
             List<Node> elts = list(g, o);
-            List<Shape> shapes = shapes(g, parsed, traversed, elts);
+            List<Shape> shapes = shapes(elts, parseShape);
             return new ShOr(shapes);
         }
         if ( p.equals(SHACL.and) ) {
             List<Node> elts = list(g, o);
-            List<Shape> shapes = shapes(g, parsed, traversed, elts);
+            List<Shape> shapes = shapes(elts, parseShape);
             return new ShAnd(shapes);
         }
 
         if ( p.equals(SHACL.xone) ) {
             List<Node> elts = list(g, o);
-            List<Shape> shapes = shapes(g, parsed, traversed, elts);
+            List<Shape> shapes = shapes(elts, parseShape);
             return new ShXone(shapes);
         }
 
         if ( p.equals(SHACL.node) ) {
-            Shape other = ShapesParser.parseShapeStep(traversed, parsed, g, o);
+            Shape other = parseShape.apply(o);
             if ( other instanceof PropertyShape )
                 throw new ShaclParseException("Object of sh:node must be a node shape, not a property shape");
             if ( other == null ) {
@@ -230,7 +230,7 @@ public class Constraints {
             return null;
 
         if ( p.equals(SHACL.qualifiedValueShape) )
-            return parseQualifiedValueShape(g, s, p, o, parsed, traversed);
+            return parseQualifiedValueShape(g, s, p, o, parseShape);
 
         // sh:qualifiedValueShape parameters.
         if ( p.equals(SHACL.QualifiedMinCountConstraintComponent) ||
@@ -253,12 +253,12 @@ public class Constraints {
         return null;
     }
 
-    private static List<Shape> shapes(Graph g, Map<Node, Shape> parsed, Set<Node> traversed, List<Node> elts) {
-        return elts.stream().map(x->ShapesParser.parseShapeStep(traversed, parsed, g, x)).toList();
+    private static List<Shape> shapes(List<Node> elts, Function<Node, Shape> parseShape) {
+        return elts.stream().map(parseShape).toList();
     }
 
-    private static Constraint parseQualifiedValueShape(Graph g, Node s, Node p, Node o, Map<Node, Shape> parsed, Set<Node> traversed) {
-        Shape sub = ShapesParser.parseShapeStep(traversed, parsed, g, o);
+    private static Constraint parseQualifiedValueShape(Graph g, Node s, Node p, Node o, Function<Node, Shape> parseShape) {
+        Shape sub = parseShape.apply(o);
         // [PARSE] Syntax check needed
         Node qMin = G.getZeroOrOneSP(g, s, SHACL.qualifiedMinCount);
         Node qMax = G.getZeroOrOneSP(g, s, SHACL.qualifiedMaxCount);
