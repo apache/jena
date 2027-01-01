@@ -29,6 +29,7 @@ import org.junit.platform.suite.api.Suite;
 
     TestBindingNodeId.class
     , TestSolverTDB.class
+    , TestQuadGraphTDB2.class
     , TestStats.class
 })
 

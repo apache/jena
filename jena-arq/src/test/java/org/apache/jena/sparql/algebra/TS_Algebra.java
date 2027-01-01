@@ -35,6 +35,7 @@ import org.junit.platform.suite.api.Suite;
     , TestOpVars.class
     , TestPattern2Join.class
     , TestTransformQuads.class
+    , TestQuadGraphExecution.class
     , TestVarFinder.class
     , TestVarFinder2.class
     , TestTransformOpExt.class
