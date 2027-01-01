@@ -276,9 +276,10 @@ public class PathLib
             // ^(path) :: Flip and try inner
             Path subPath = ((P_Inverse)path).getSubPath();
             return calcStartingSet(graph, subPath, !forwards, execCxt);
-        } else if ( path instanceof P_Seq ) {
-            // path1 / path2 :: try the first step.
-            Path subPath = ((P_Seq)path).getLeft();
+        } else if ( path instanceof P_Seq pSeq ) {
+            // path1 / path2 :: try the first step in the direction of evaluation.
+            // In reverse, ^(path1 / path2) is (^path2) / (^path1), so start from path2.
+            Path subPath = forwards ? pSeq.getLeft() : pSeq.getRight();
             return calcStartingSet(graph, subPath, forwards, execCxt);
         } else if (path instanceof P_Alt ) {
             // path1 | path2 :: Combine both sides - must work for both sides of the "alt"
