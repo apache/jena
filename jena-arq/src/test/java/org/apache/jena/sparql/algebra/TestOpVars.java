@@ -57,6 +57,39 @@ public class TestOpVars
         visible(s, "id", ".0", ".1");
     }
 
+    @Test public void opvars_fixed_extend_assign_unbound() {
+        for ( String operator : List.of("extend", "assign") ) {
+            String pattern = StrUtils.strjoinNL(
+                    "(" + operator + " ((?b ?x))",
+                    "  (union (table (vars ?x) (row [?x <urn:src:c>]))",
+                    "         (table unit)))");
+            fixed(pattern);
+            visible(pattern, "b", "x");
+        }
+    }
+
+    @Test public void opvars_fixed_extend_assign_error() {
+        for ( String operator : List.of("extend", "assign") ) {
+            fixed("(" + operator + " ((?b (/ ?x 0))) (bgp (?s :p ?x)))", "s", "x");
+            fixed("(" + operator + " ((?b (/ 1 0))) (table unit))");
+        }
+    }
+
+    @Test public void opvars_fixed_extend_assign_guaranteed() {
+        for ( String operator : List.of("extend", "assign") )
+            fixed("(" + operator + " ((?b ?x) (?c ?b) (?d 1)) (bgp (?s :p ?x)))", "s", "x", "b", "c", "d");
+    }
+
+    @Test public void opvars_fixed_extend_assign_order() {
+        for ( String operator : List.of("extend", "assign") )
+            fixed("(" + operator + " ((?b ?x) (?x 1)) (table unit))", "x");
+    }
+
+    @Test public void opvars_fixed_extend_assign_scope() {
+        for ( String operator : List.of("extend", "assign") )
+            fixed("(join (bgp (?s :p ?x)) (" + operator + " ((?b ?x)) (table unit)))", "s", "x");
+    }
+
     @Test public void opvars_fixed_1() { fixed("(bgp (?s :p ?o))", "s", "o"); }
     @Test public void opvars_fixed_2() { fixed("(leftjoin (bgp (?s :p ?o)) (bgp (?s1 :p ?o1)) )", "s", "o"); }
     @Test public void opvars_fixed_3() { fixed("(leftjoin (bgp (?s :p ?o)) (bgp (?s :p ?o)) )", "s", "o"); }

@@ -23,18 +23,25 @@ package org.apache.jena.sparql.algebra.optimize;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
 import java.util.Objects;
 
 import org.junit.jupiter.api.Test;
 
 import org.apache.jena.atlas.lib.StrUtils;
 import org.apache.jena.graph.Node;
+import org.apache.jena.graph.NodeFactory;
+import org.apache.jena.query.ARQ;
 import org.apache.jena.sparql.algebra.Op;
 import org.apache.jena.sparql.algebra.Transform;
 import org.apache.jena.sparql.algebra.Transformer;
+import org.apache.jena.sparql.core.DatasetGraphFactory;
+import org.apache.jena.sparql.core.Var;
 import org.apache.jena.sparql.engine.ExecutionContext;
 import org.apache.jena.sparql.engine.QueryIterator;
 import org.apache.jena.sparql.engine.binding.Binding;
+import org.apache.jena.sparql.exec.QueryExec;
+import org.apache.jena.sparql.exec.RowSet;
 import org.apache.jena.sparql.expr.ExprList;
 import org.apache.jena.sparql.pfunction.PropFuncArg;
 import org.apache.jena.sparql.pfunction.PropertyFunction;
@@ -252,6 +259,30 @@ public class TestTransformFilterPlacement {
     @Test public void place_join_02() {
         test("(filter (= ?x 123) (join (bgp (?s ?p ?x)) (bgp (?s ?p ?x)) ))",
              "(join  (filter (= ?x 123) (bgp (?s ?p ?x))) (filter (= ?x 123) (bgp (?s ?p ?x))) )");
+    }
+
+    @Test public void place_join_failed_bind() {
+        String query = StrUtils.strjoinNL(
+                "PREFIX : <urn:src:>",
+                "SELECT ?b WHERE {",
+                "  { { VALUES ?x { :c } } UNION {}",
+                "    BIND(?x AS ?b)",
+                "  }",
+                "  { VALUES (?b) { (:c) } }",
+                "  FILTER(?b = :c)",
+                "}");
+        testFailedBind(query);
+    }
+
+    @Test public void place_join_failed_bind_expression() {
+        String query = StrUtils.strjoinNL(
+                "PREFIX : <urn:src:>",
+                "SELECT ?b WHERE {",
+                "  { VALUES ?x { 1 2 } BIND(?x / 0 AS ?b) }",
+                "  { VALUES (?b) { (:c) } }",
+                "  FILTER(?b = :c)",
+                "}");
+        testFailedBind(query);
     }
 
     @Test public void place_join_03() {
@@ -1160,5 +1191,19 @@ public class TestTransformFilterPlacement {
             System.out.println(op2);
         }
         assertEquals(op3, op2);
+    }
+
+    private static void testFailedBind(String query) {
+        Var b = Var.alloc("b");
+        Node expected = NodeFactory.createURI("urn:src:c");
+        for ( boolean filterPlacement : new boolean[] { true, false } ) {
+            try (QueryExec qExec = QueryExec.dataset(DatasetGraphFactory.empty()).query(query)
+                    .set(ARQ.optFilterPlacement, filterPlacement).build()) {
+                RowSet rowSet = qExec.select();
+                assertEquals(List.of(b), rowSet.getResultVars());
+                List<Node> actual = rowSet.stream().map(binding -> binding.get(b)).toList();
+                assertEquals(List.of(expected, expected), actual);
+            }
+        }
     }
 }

@@ -65,7 +65,10 @@ public class OpVars
         OpWalker.walk(new OpWalkerVisitorVisible(visitor, acc), op);
     }
 
-    /** The set of variables that will be in every solution of this Op */
+    /**
+     * Variables guaranteed to be bound in every solution of this Op.
+     * This analysis is conservative and may omit variables that are always bound.
+     */
     public static Set<Var> fixedVars(Op op) {
         Set<Var> acc = collector();
         fixedVars(op, acc);
@@ -195,6 +198,26 @@ public class OpVars
             Set<Var> right = fixedVars(x.getRight());
             Set<Var> r = SetUtils.intersection(left,  right);
             acc.addAll(r);
+        }
+
+        @Override
+        public void visit(OpAssign op) {
+            visitExtendAssign(op);
+        }
+
+        @Override
+        public void visit(OpExtend op) {
+            visitExtendAssign(op);
+        }
+
+        private void visitExtendAssign(OpExtendAssign op) {
+            Set<Var> fixed = fixedVars(op.getSubOp());
+            op.getVarExprList().forEachVarExpr((var, expr) -> {
+                // Even expressions over fixed variables can fail, e.g. division by zero.
+                if ( expr != null && (expr.isConstant() || (expr.isVariable() && fixed.contains(expr.asVar()))) )
+                    fixed.add(var);
+            });
+            acc.addAll(fixed);
         }
 
         @Override
