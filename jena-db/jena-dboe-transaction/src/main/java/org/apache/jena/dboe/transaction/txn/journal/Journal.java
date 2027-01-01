@@ -24,6 +24,7 @@ package org.apache.jena.dboe.transaction.txn.journal;
 import static org.apache.jena.dboe.sys.SysDB.SizeOfInt;
 
 import java.nio.ByteBuffer;
+import java.util.Arrays;
 import java.util.Iterator;
 import java.util.zip.Adler32;
 
@@ -197,35 +198,16 @@ class Journal implements Sync, Closeable
             len = buffer.remaining();
         }
 
-        // Header: (length/4, crc/4, entry/4, component/16)
-
-        header.clear();
-        header.putInt(len);
-        header.putInt(0); // Set CRC to zero
-        header.putInt(type.id);
-        header.put(componentId.getBytes());
-        header.flip();
-        // Need to put CRC in before writing.
-
-        Adler32 adler = new Adler32();
-        adler.update(header.array());
-
-        if ( len > 0 ) {
-            adler.update(buffer);
-            buffer.rewind();
-        }
-
-        int crc = (int)adler.getValue();
-        header.putInt(posnCRC, crc);
+        header(type, componentId, buffer);
         if ( LOGGING )
-            log("write@    -- crc = %s", Integer.toHexString(crc) );
+            log("write@    -- crc = %s", Integer.toHexString(header.getInt(posnCRC)) );
         channel.write(header);
         if ( len > 0 ) {
             channel.write(buffer);
             buffer.position(bufferPosition);
             buffer.limit(bufferLimit);
         }
-        position += HeaderLen + len;
+        position += HeaderLen + Math.max(len, 0);
         if ( LOGGING )
             log("write@%-3d << %s", position, componentId.label());
 
@@ -235,6 +217,27 @@ class Journal implements Sync, Closeable
         }
 
         return posn;
+    }
+
+    /** Fill in the header for an entry, including the CRC. The buffer is unchanged. */
+    private ByteBuffer header(JournalEntryType type, ComponentId componentId, ByteBuffer buffer) {
+        // Header: (length/4, crc/4, entry/4, component/16)
+        int len = ( buffer == null ) ? -1 : buffer.remaining();
+        header.clear();
+        header.putInt(len);
+        header.putInt(0); // Set CRC to zero
+        header.putInt(type.id);
+        header.put(componentId.getBytes());
+        header.flip();
+        // Need to put CRC in before writing.
+        Adler32 adler = new Adler32();
+        adler.update(header.array());
+        if ( len > 0 ) {
+            adler.update(buffer);
+            buffer.rewind();
+        }
+        header.putInt(posnCRC, (int)adler.getValue());
+        return header;
     }
 
     synchronized public JournalEntry readJournal(long id) {
@@ -263,15 +266,15 @@ class Journal implements Sync, Closeable
 
     public long writeStartPosn() { return journalWriteStart; }
 
+    /** The commit record is durable. From here on, the journal entries must not be removed by {@link #abortWrite}. */
     public void commitWrite() {
         journalWriteStart = -1;
         journalWriteEnded = true;
-        channel.sync();
     }
 
     // Idempotent. Safe to call multiple times and after commit (when it has no effect).
     public void abortWrite() {
-        if ( !journalWriteEnded && journalWriteStart > 0 ) {
+        if ( !journalWriteEnded && journalWriteStart >= 0 && channel.size() > journalWriteStart ) {
             truncate(journalWriteStart);
             sync();
         }
@@ -294,6 +297,7 @@ class Journal implements Sync, Closeable
     // read one entry at the channel position.
     // Move position to end of read.
     private JournalEntry _read() {
+        long start = channel.position();
         if ( LOGGING ) {
             log("read@%-3d >>", channel.position());
         }
@@ -302,15 +306,17 @@ class Journal implements Sync, Closeable
         int lenRead = channel.read(header);
         if ( lenRead == -1 ) {
             // probably broken file.
-            throw new TransactionException("Read off the end of a journal file");
+            throw new JournalTailException(start, "Read off the end of a journal file");
             // return null;
         }
         if ( lenRead != header.capacity() )
-            throw new TransactionException("Partial read of journal file");
+            throw new JournalTailException(start, "Partial read of journal file");
 
         header.rewind();
         // Header: (length/4, crc/4, entry/4, component/16)
         int len = header.getInt();
+        if ( len > channel.size() - channel.position() )
+            throw new JournalTailException(start, "Partial journal entry: "+len+" bytes expected");
         int checksum = header.getInt();
         header.putInt(posnCRC, 0);
         int entryType = header.getInt();
@@ -326,7 +332,7 @@ class Journal implements Sync, Closeable
             bb = ByteBuffer.allocate(len);
             lenRead = channel.read(bb);
             if ( lenRead != len )
-                throw new TransactionException("Failed to read the journal entry data: wanted " + len + " bytes, got " + lenRead);
+                throw new JournalTailException(start, "Failed to read the journal entry data: wanted " + len + " bytes, got " + lenRead);
             bb.rewind();
             adler.update(bb);
             bb.rewind();
@@ -334,7 +340,7 @@ class Journal implements Sync, Closeable
 
         int crc = (int)adler.getValue();
         if ( checksum != crc )
-            throw new TransactionException("Checksum error reading from the Journal. "+Integer.toHexString(checksum)+" / "+Integer.toHexString(crc));
+            throw new JournalTailException(start, "Checksum error reading from the Journal. "+Integer.toHexString(checksum)+" / "+Integer.toHexString(crc));
 
         JournalEntryType type = JournalEntryType.type(entryType);
         JournalEntry entry = new JournalEntry(type, component, bb);
@@ -379,6 +385,32 @@ class Journal implements Sync, Closeable
         return new IteratorEntries(0);
     }
 
+    /** Test whether an exception came from reading an incomplete final transaction. */
+    public boolean isUnreadableTail(TransactionException ex) {
+        return ex instanceof JournalTailException tail && ! containsCommit(tail.getPosition());
+    }
+
+    /**
+     * Test whether there is a commit record at or after a position,
+     * looking at every byte offset because the entries can not be read.
+     */
+    synchronized private boolean containsCommit(long startPosition) {
+        ByteBuffer commit = header(JournalEntry.COMMIT.getType(), JournalEntry.COMMIT.getComponentId(), null);
+        byte[] pattern = Arrays.copyOf(commit.array(), HeaderLen);
+        int size = (int)Math.min(Integer.MAX_VALUE-8, channel.size()-startPosition);
+        ByteBuffer bytes = ByteBuffer.allocate(size);
+        while ( bytes.hasRemaining() ) {
+            if ( channel.read(bytes, startPosition+bytes.position()) <= 0 )
+                break;
+        }
+        int limit = bytes.position()-HeaderLen;
+        for ( int i = 0 ; i <= limit ; i++ ) {
+            if ( Arrays.equals(bytes.array(), i, i+HeaderLen, pattern, 0, HeaderLen) )
+                return true;
+        }
+        return false;
+    }
+
     synchronized public Iterator<JournalEntry> entries(long startPosition) {
         return new IteratorEntries(startPosition);
     }
@@ -387,13 +419,19 @@ class Journal implements Sync, Closeable
     public void sync()  { channel.sync(); }
 
     @Override
-    public void close() { channel.close(); }
+    public void close() {
+        writeReset();
+        channel.close();
+    }
 
     public long size()  { return channel.size(); }
 
     public boolean isEmpty()  { return channel.size() == 0; }
 
-    public void truncate(long size) { channel.truncate(size); }
+    public void truncate(long size) {
+        channel.truncate(size);
+        position = Math.min(position, size);
+    }
 
     public void reset() {
         truncate(0);

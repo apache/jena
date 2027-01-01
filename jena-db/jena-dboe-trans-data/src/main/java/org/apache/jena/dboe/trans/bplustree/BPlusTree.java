@@ -537,6 +537,11 @@ public class BPlusTree extends TransactionalComponentLifecycle<BptTxnState> impl
 
     @Override
     protected ByteBuffer _commitPrepare(TxnId txnId, BptTxnState state) {
+        // Copy-on-write: any change to the tree gives it a new root block.
+        // No new root means nothing to flush, journal or write.
+        // Not so if BPT.forcePromoteModes is set without duplication (test use only).
+        if ( state.getRoot() == state.initialroot )
+            return null;
         nodeManager.getBlockMgr().sync();
         recordsMgr.getBlockMgr().sync();
 
