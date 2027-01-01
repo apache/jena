@@ -30,6 +30,7 @@ import org.junit.platform.suite.api.Suite;
     TestNodeTableBase.class
     , TestNodeTableStoredBase.class
     , TestNodeTableStored.class
+    , TestNodeTableCacheNotPresent.class
     , TestNodeTable.class
 })
 public class TS_NodeTable

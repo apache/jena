@@ -24,6 +24,7 @@ package org.apache.jena.tdb2.store.nodetable;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.apache.jena.atlas.iterator.Iter;
 import org.apache.jena.atlas.lib.Cache;
@@ -62,8 +63,11 @@ public class NodeTableCache implements NodeTable, TransactionListener {
     // mean a node which was not-present is added and the not-present cache now does
     // not catch that for a previous version reader. This does not matter, the small
     // not-present cache is only a speed-up and does not have to be correct
-    // for missing nodes (it can't have entries for nodes that do exist in visible
-    // data).
+    // for missing nodes.
+    //
+    // It must not have entries for nodes that do exist in the latest data. A reader on
+    // a previous version does not see nodes added since it started so it does not update
+    // the not-present cache. See canUpdateNotPresent.
 
     private ThreadBufferingCache<Node, NodeId> node2id_Cache = null;
     private ThreadBufferingCache<NodeId, Node> id2node_Cache = null;
@@ -73,6 +77,13 @@ public class NodeTableCache implements NodeTable, TransactionListener {
     private NodeTable           baseTable;
     private final Object        lock          = new Object();
     private volatile Thread     writingThread;
+
+    // The data version seen by the transaction on this thread.
+    private final ThreadLocal<Long> snapshotVersion = new ThreadLocal<>();
+    // The latest data version, as known from the transactions that have started and committed.
+    private final AtomicLong    latestVersion = new AtomicLong(-1);
+    // The data version that the active writer is changing.
+    private long                writerBaseVersion = -1;
 
     /** Build a node table cache, based on the node/nodeIds setting in params. */
     public static NodeTable create(NodeTable nodeTable, StoreParams params) {
@@ -125,6 +136,10 @@ public class NodeTableCache implements NodeTable, TransactionListener {
 
     public boolean isCachedNode(Node node) {
         return getNodeIdForNodeCache(node) != null;
+    }
+
+    /*package*/ boolean isCachedNotPresent(Node node) {
+        return notPresent(node);
     }
 
     // ---- Cache access
@@ -291,9 +306,9 @@ public class NodeTableCache implements NodeTable, TransactionListener {
         // The "notPresent" cache is used to note whether a node
         // is known not to exist in the baseTable..
         // This must be specially handled later if the node is added.
-        // Only top-level transactions can add nodes to the "notPresent" cache.
+        // Only transactions on the latest data can add nodes to the "notPresent" cache.
         if ( NodeId.isDoesNotExist(id) ) {
-            if ( notPresent != null && inTopLevelTxn())
+            if ( notPresent != null && canUpdateNotPresent() )
                 notPresent.put(node, Boolean.TRUE);
             return;
         }
@@ -312,18 +327,25 @@ public class NodeTableCache implements NodeTable, TransactionListener {
             notPresent.remove(node);
     }
 
-    // A top-level transaction can update the not-present cache.
-    // It is either
+    // A transaction can update the not-present cache if it is either
     // - a write transaction or
-    // - a read transaction and no active writer.
-    private boolean inTopLevelTxn() {
+    // - a read transaction, with no active writer, that sees the latest data.
+    // Otherwise, "not present" may only mean "added since this transaction started".
+    private boolean canUpdateNotPresent() {
         Thread writer = writingThread;
-        return (writer == null) || (writer == Thread.currentThread());
+        if ( writer != null )
+            return writer == Thread.currentThread();
+        // Read after writingThread. See updateCommit.
+        Long version = snapshotVersion.get();
+        return version != null && version == latestVersion.get();
     }
 
     // -- TransactionListener
     @Override
     public void notifyTxnStart(Transaction transaction) {
+        long version = transaction.getDataVersion();
+        snapshotVersion.set(version);
+        latestVersion.accumulateAndGet(version, Math::max);
         if (transaction.isWriteTxn())
             updateStart();
     }
@@ -346,6 +368,10 @@ public class NodeTableCache implements NodeTable, TransactionListener {
         if(transaction.isWriteTxn())
             updateAbort();
     }
+    @Override
+    public void notifyTxnFinish(Transaction transaction) {
+        snapshotVersion.remove();
+    }
     // -- TransactionListener
 
     // The cache is "optimistic" - nodes are added during the transaction.
@@ -360,6 +386,9 @@ public class NodeTableCache implements NodeTable, TransactionListener {
     private void updateStart() {
         node2id_Cache.enableBuffering();
         id2node_Cache.enableBuffering();
+        // Not the data version of the transaction. If it was promoted from a
+        // read-committed transaction, there may have been commits since it started.
+        writerBaseVersion = latestVersion.get();
         writingThread = Thread.currentThread();
     }
 
@@ -371,6 +400,10 @@ public class NodeTableCache implements NodeTable, TransactionListener {
     }
 
     private void updateCommit() {
+        // Each commit adds one to the data version. A transaction that started after the commit point
+        // and before this call may have already set the new version, so do not simply increment.
+        // Update the version before clearing writingThread. See canUpdateNotPresent.
+        latestVersion.accumulateAndGet(writerBaseVersion + 1, Math::max);
         writingThread = null;
         node2id_Cache.flushBuffer();
         id2node_Cache.flushBuffer();
