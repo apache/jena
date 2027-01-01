@@ -22,8 +22,11 @@
 package org.apache.jena.sparql.expr;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -31,8 +34,15 @@ import org.junit.jupiter.api.Test;
 
 import org.apache.jena.datatypes.RDFDatatype;
 import org.apache.jena.graph.Node;
+import org.apache.jena.graph.NodeFactory;
+import org.apache.jena.query.DatasetFactory;
+import org.apache.jena.query.QueryExecution;
+import org.apache.jena.query.QueryExecutionFactory;
+import org.apache.jena.query.QuerySolution;
+import org.apache.jena.query.ResultSetFormatter;
 import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.sparql.ARQConstants;
+import org.apache.jena.sparql.expr.nodevalue.XSDFuncOp;
 import org.apache.jena.sparql.function.FunctionEnvBase;
 import org.apache.jena.sparql.util.ExprUtils;
 import org.apache.jena.sparql.util.NodeFactoryExtra;
@@ -574,6 +584,9 @@ public class TestSPARQLKeywordFunctions
     @Test public void hours_21()        { test("hours('16:24:24-08:00'^^xsd:time)", "16"); }
 
     @Test public void hours_dur_01()    { test("hours('P1Y2M3DT4H5M6S'^^xsd:duration)", "4"); }
+    @Test public void hours_nonlit_01() { testEvalException("hours(<urn:i>)"); }
+    @Test public void hours_nonlit_02() { testEvalException("hours(BNODE())"); }
+    @Test public void hours_nonlit_03() { testEvalException("hours(<<(<urn:s> <urn:p> <urn:o>)>>)"); }
 
     // MINUTES
     @Test public void minutes_01()      { test("minutes('2010-12-24T16:24:01.123'^^xsd:dateTime)", "24"); }
@@ -587,6 +600,9 @@ public class TestSPARQLKeywordFunctions
     @Test public void minutes_21()      { test("minutes('16:24:01.01-08:00'^^xsd:time)", "24"); }
 
     @Test public void minutes_dur_01()  { test("minutes('P1Y2M3DT4H5M6S'^^xsd:duration)", "5"); }
+    @Test public void minutes_nonlit_01() { testEvalException("minutes(<urn:i>)"); }
+    @Test public void minutes_nonlit_02() { testEvalException("minutes(BNODE())"); }
+    @Test public void minutes_nonlit_03() { testEvalException("minutes(<<(<urn:s> <urn:p> <urn:o>)>>)"); }
 
     // SECONDS
     @Test public void seconds_01()      { test("seconds('2010-12-24T16:24:01.123'^^xsd:dateTime)", "01.123"); }
@@ -600,6 +616,9 @@ public class TestSPARQLKeywordFunctions
     @Test public void seconds_21()      { test("seconds('16:24:01.01-08:00'^^xsd:time)", "'01.01'^^xsd:decimal"); }
 
     @Test public void seconds_dur_01()  { test("seconds('P1Y2M3DT4H5M6S'^^xsd:duration)", "'6.0'^^xsd:decimal"); }
+    @Test public void seconds_nonlit_01() { testEvalException("seconds(<urn:i>)"); }
+    @Test public void seconds_nonlit_02() { testEvalException("seconds(BNODE())"); }
+    @Test public void seconds_nonlit_03() { testEvalException("seconds(<<(<urn:s> <urn:p> <urn:o>)>>)"); }
 
     // TIMEZONE
     @Test public void timezone_01()     { test("timezone('2010-12-24T16:24:35.123Z'^^xsd:dateTime)", "'PT0S'^^xsd:dayTimeDuration"); }
@@ -611,6 +630,9 @@ public class TestSPARQLKeywordFunctions
     @Test public void timezone_09()     { testEvalException("timezone('2010-12-24T16:24:35'^^xsd:dateTime)"); }
     @Test public void timezone_10()     { testEvalException("timezone(2010)"); }
     @Test public void timezone_11()     { testEvalException("timezone('2010-junk'^^xsd:gYear)"); }
+    @Test public void timezone_12()     { testEvalException("timezone(<urn:i>)"); }
+    @Test public void timezone_13()     { testEvalException("timezone(BNODE())"); }
+    @Test public void timezone_14()     { testEvalException("timezone(<<(<urn:s> <urn:p> <urn:o>)>>)"); }
 
     // General "adjust-to-timezone"
     @Test public void adjust_1() {
@@ -638,9 +660,114 @@ public class TestSPARQLKeywordFunctions
     @Test public void tz_04()           { test("tz('2010-12-24T16:24:35.123-00:00'^^xsd:dateTime)", "'-00:00'"); }
     @Test public void tz_05()           { test("tz('2010-12-24T16:24:35.123+00:00'^^xsd:dateTime)", "'+00:00'"); }
     @Test public void tz_06()           { test("tz('2010-12-24T16:24:35.123'^^xsd:dateTime)", kwEmptyString); }
+    @Test public void tz_07()           { test("tz('2010-12-24Z'^^xsd:date)", "'Z'"); }
+    @Test public void tz_08()           { test("tz('16:24:35+02:00'^^xsd:time)", "'+02:00'"); }
+    @Test public void tz_09()           { test("tz('2010'^^xsd:gYear)", kwEmptyString); }
+    @Test public void tz_09a()          { test("tz('2010Z'^^xsd:gYear)", "'Z'"); }
+    @Test public void tz_09b()          { test("tz('2010-12+01:00'^^xsd:gYearMonth)", "'+01:00'"); }
+    @Test public void tz_09c()          { test("tz('--12Z'^^xsd:gMonth)", "'Z'"); }
+    @Test public void tz_09d()          { test("tz('--12-24-05:00'^^xsd:gMonthDay)", "'-05:00'"); }
+    @Test public void tz_09e()          { test("tz('---24'^^xsd:gDay)", kwEmptyString); }
 
     @Test public void tz_10()           { testEvalException("tz(2010)"); }
     @Test public void tz_11()           { testEvalException("tz('2010-junk'^^xsd:gYear)"); }
+    @Test public void tz_12()           { testEvalException("tz(<urn:i>)"); }
+    @Test public void tz_13()           { testEvalException("tz(BNODE())"); }
+    @Test public void tz_14()           { testEvalException("tz(<<(<urn:s> <urn:p> <urn:o>)>>)"); }
+    @Test public void tz_15()           { testEvalException("tz('abc')"); }
+    @Test public void tz_16()           { testEvalException("tz(123)"); }
+    @Test public void tz_17()           {
+        assertThrows(ExprEvalException.class, () -> XSDFuncOp.dtGetTZ(NodeValue.makeNode(NodeFactory.createBlankNode())));
+    }
+
+    @Test public void tz_query_mixed_values() {
+        String query = """
+            PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+            SELECT ?i (TZ(?x) AS ?tz) WHERE {
+              { VALUES (?i ?x) {
+                  (1 <urn:i>)
+                  (3 "abc")
+                  (4 "2020-01-01T00:00:00Z"^^xsd:dateTime)
+                  (5 "2020-01-01T00:00:00"^^xsd:dateTime)
+                }
+              }
+              UNION
+              { BIND(2 AS ?i) BIND(BNODE() AS ?x) }
+            } ORDER BY ?i
+            """;
+        try ( QueryExecution qExec = QueryExecutionFactory.create(query, DatasetFactory.empty()) ) {
+            List<QuerySolution> rows = ResultSetFormatter.toList(qExec.execSelect());
+            assertEquals(5, rows.size());
+            assertFalse(rows.get(0).contains("tz"));
+            assertFalse(rows.get(1).contains("tz"));
+            assertFalse(rows.get(2).contains("tz"));
+            assertEquals("Z", rows.get(3).getLiteral("tz").getLexicalForm());
+            assertEquals("", rows.get(4).getLiteral("tz").getLexicalForm());
+        }
+    }
+
+    @Test public void tz_query_iri_constant() {
+        String query = "SELECT (TZ(<urn:i>) AS ?tz) WHERE {}";
+        try ( QueryExecution qExec = QueryExecutionFactory.create(query, DatasetFactory.empty()) ) {
+            List<QuerySolution> rows = ResultSetFormatter.toList(qExec.execSelect());
+            assertEquals(1, rows.size());
+            assertFalse(rows.get(0).contains("tz"));
+        }
+    }
+
+    @Test public void tz_query_count_iri() {
+        String query = "SELECT (COUNT(TZ(?x)) AS ?c) WHERE { VALUES ?x { <urn:i> } }";
+        try ( QueryExecution qExec = QueryExecutionFactory.create(query, DatasetFactory.empty()) ) {
+            List<QuerySolution> rows = ResultSetFormatter.toList(qExec.execSelect());
+            assertEquals(1, rows.size());
+            assertEquals(0, rows.get(0).getLiteral("c").getInt());
+        }
+    }
+
+    @Test public void tz_query_bind_filter_orderby() {
+        String bindQuery = """
+            PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+            SELECT ?x ?tz WHERE {
+              VALUES ?x { <urn:i> <<(<urn:s> <urn:p> <urn:o>)>> "bad"^^xsd:dateTime "2020-01-01T00:00:00Z"^^xsd:dateTime }
+              BIND(TZ(?x) AS ?tz)
+            }
+            """;
+        try ( QueryExecution qExec = QueryExecutionFactory.create(bindQuery, DatasetFactory.empty()) ) {
+            List<QuerySolution> rows = ResultSetFormatter.toList(qExec.execSelect());
+            assertEquals(4, rows.size());
+            assertFalse(rows.get(0).contains("tz"));
+            assertFalse(rows.get(1).contains("tz"));
+            assertFalse(rows.get(2).contains("tz"));
+            assertEquals("Z", rows.get(3).getLiteral("tz").getLexicalForm());
+        }
+
+        String filterQuery = """
+            PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+            SELECT ?x WHERE {
+              VALUES ?x { <urn:i> "2020-01-01T00:00:00Z"^^xsd:dateTime "2020-01-01T00:00:00"^^xsd:dateTime }
+              FILTER(TZ(?x) = "Z")
+            }
+            """;
+        try ( QueryExecution qExec = QueryExecutionFactory.create(filterQuery, DatasetFactory.empty()) ) {
+            List<QuerySolution> rows = ResultSetFormatter.toList(qExec.execSelect());
+            assertEquals(1, rows.size());
+            assertEquals("2020-01-01T00:00:00Z", rows.get(0).getLiteral("x").getLexicalForm());
+        }
+
+        String orderByQuery = """
+            PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+            SELECT ?x WHERE {
+              VALUES ?x { "2020-01-01T00:00:00Z"^^xsd:dateTime <urn:i> "2020-01-01T00:00:00"^^xsd:dateTime }
+            } ORDER BY TZ(?x)
+            """;
+        try ( QueryExecution qExec = QueryExecutionFactory.create(orderByQuery, DatasetFactory.empty()) ) {
+            List<QuerySolution> rows = ResultSetFormatter.toList(qExec.execSelect());
+            assertEquals(3, rows.size());
+            assertEquals("urn:i", rows.get(0).getResource("x").getURI());
+            assertEquals("2020-01-01T00:00:00", rows.get(1).getLiteral("x").getLexicalForm());
+            assertEquals("2020-01-01T00:00:00Z", rows.get(2).getLiteral("x").getLexicalForm());
+        }
+    }
 
     // NOW
     //@Test public void now_01()        { test("now() > '2010-12-24T16:24:35.123-08:00'^^xsd:dateTime", kwTRUE); }
