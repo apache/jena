@@ -105,6 +105,12 @@ public class TestCastXSD {
     @Test public void cast_to_boolean_16()  { testCast      ("xsd:boolean('0')",                    "false"); }
     @Test public void cast_to_boolean_17()  { testCast      ("xsd:boolean('false')",                "false"); }
 
+    @Test public void cast_to_string_01()   { testCast      ("xsd:string('+08'^^xsd:integer)",          "'8'"); }
+    @Test public void cast_to_string_02()   { testCast      ("xsd:string('-045'^^xsd:integer)",         "'-45'"); }
+    @Test public void cast_to_string_03()   { testCast      ("xsd:string('00'^^xsd:integer)",           "'0'"); }
+    @Test public void cast_to_string_04()   { testCast      ("xsd:string('+08'^^xsd:int)",              "'8'"); }
+    @Test public void str_integer_01()      { testCast      ("STR('+08'^^xsd:integer)",                 "'+08'"); }
+
     @Test public void cast_from_string_01() { testCast      ("xsd:integer('+1'^^xsd:string)",           "'+1'^^xsd:integer"); }
     @Test public void cast_from_string_02() { testNoCast    ("xsd:integer('a'^^xsd:string)"); }
     @Test public void cast_from_string_03() { testCast      ("xsd:integer('11')",                       "'11'^^xsd:integer"); }

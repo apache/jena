@@ -295,6 +295,9 @@ public class CastXSD {
 
     private static NodeValue castToString(NodeValue nv, XSDDatatype castType) {
         // https://www.w3.org/TR/xpath-functions/#casting-to-string
+        if ( nv.isInteger() )
+            return NodeValue.makeString(nv.getInteger().toString());
+
         if ( isDecimal(nv) ) {
             BigDecimal bd = nv.getDecimal();
             String str = XSDNumUtils.canonicalDecimalStrNoIntegerDot(bd);
