@@ -27,6 +27,8 @@ import static org.junit.jupiter.api.Assertions.fail;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import org.apache.jena.graph.Node;
 import org.apache.jena.query.ARQ;
@@ -111,6 +113,37 @@ public class TestCastXSD {
     @Test public void cast_from_string_04() { testCast      ("xsd:double('12'^^xsd:string)",            "'12'^^xsd:double"); }
     @Test public void cast_from_string_05() { testNoCast    ("xsd:double('abc'^^xsd:string)"); }
 
+    @ParameterizedTest
+    @CsvSource({
+        "+08, 8",
+        "-045, -45",
+        "00, 0",
+        "-00, 0",
+        "+000123456789012345678901234567890, 123456789012345678901234567890"
+    })
+    public void cast_to_string_integer(String lexical, String canonical) {
+        testCast("xsd:string('" + lexical + "'^^xsd:integer)", "'" + canonical + "'");
+        testCast("str('" + lexical + "'^^xsd:integer)", "'" + lexical + "'");
+        String fromString = "xsd:integer(' \\t\\r\\n" + lexical + "\\n\\r\\t ')";
+        testCast("xsd:string(" + fromString + ")", "'" + canonical + "'");
+        testCast("str(" + fromString + ")", "'" + lexical + "'");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "int, +08, 8",
+        "unsignedLong, +018446744073709551615, 18446744073709551615",
+        "negativeInteger, -045, -45",
+        "nonPositiveInteger, -00, 0"
+    })
+    public void cast_to_string_derived_integer(String datatype, String lexical, String canonical) {
+        testCast("xsd:string('" + lexical + "'^^xsd:" + datatype + ")", "'" + canonical + "'");
+        testCast("str('" + lexical + "'^^xsd:" + datatype + ")", "'" + lexical + "'");
+        String fromString = "xsd:" + datatype + "(' \\t\\r\\n" + lexical + "\\n\\r\\t ')";
+        testCast("xsd:string(" + fromString + ")", "'" + canonical + "'");
+        testCast("str(" + fromString + ")", "'" + lexical + "'");
+    }
+
     @Test public void cast_from_boolean_01() { testCast     ("xsd:boolean('true'^^xsd:boolean)",         "'true'^^xsd:boolean" ); }
     @Test public void cast_from_boolean_02() { testCast     ("xsd:boolean('1'^^xsd:boolean)",            "'1'^^xsd:boolean" ); }
     @Test public void cast_from_boolean_03() { testCast     ("xsd:integer('1'^^xsd:boolean)",            "1" ); }
@@ -171,7 +204,7 @@ public class TestCastXSD {
 
     @Test public void cast_invalid_whitespace() {
         for ( String type : new String[]{"integer", "decimal", "float", "double", "boolean"} ) {
-            for ( String lex : new String[]{"", " \\t\\r\\n", "1 2", "abc", "\u00A01\u00A0"} )
+            for ( String lex : new String[]{"", " \\t\\r\\n", "1 2", "abc", "\\u000C1\\u000C", "\u00A01\u00A0"} )
                 testNoCast("xsd:"+type+"('"+lex+"')");
         }
         testNoCast("xsd:boolean(' tr ue ')");
