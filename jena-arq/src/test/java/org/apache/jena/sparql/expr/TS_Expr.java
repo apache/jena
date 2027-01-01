@@ -60,6 +60,7 @@ import org.apache.jena.sparql.expr.nodevalue.TestXSDFuncOp2;
     , TestExprTransform.class
     , TestCustomAggregates.class
     , TestStatisticsAggregates.class
+    , TestAggCountVar.class
     , TestNodeValueSortKey.class
     , TestExprFunctionOp_NodeTransform.class
     , TestExprFunctionOp_ExprTransform.class

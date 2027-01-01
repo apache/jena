@@ -30,6 +30,7 @@ import org.junit.platform.suite.api.Suite;
     TestBindingNodeId.class
     , TestSolverTDB.class
     , TestStats.class
+    , TestBindingTDB.class
 })
 
 public class TS_SolverTDB
