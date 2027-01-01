@@ -43,6 +43,7 @@ import org.apache.jena.shacl.engine.Target;
 import org.apache.jena.shacl.engine.TargetType;
 import org.apache.jena.shacl.engine.Targets;
 import org.apache.jena.shacl.engine.constraint.JLogConstraint;
+import org.apache.jena.shacl.engine.constraint.QualifiedValueShape;
 import org.apache.jena.shacl.lib.ShLib;
 import org.apache.jena.shacl.sys.ShaclSystem;
 import org.apache.jena.shacl.validation.Severity;
@@ -50,6 +51,7 @@ import org.apache.jena.shacl.vocabulary.SHACL;
 import org.apache.jena.shared.JenaException;
 import org.apache.jena.sparql.graph.NodeConst;
 import org.apache.jena.sparql.path.Path;
+import org.apache.jena.sparql.path.PathFactory;
 import org.apache.jena.system.G;
 import org.apache.jena.system.RDFDataException;
 import org.apache.jena.util.iterator.ExtendedIterator;
@@ -119,6 +121,8 @@ public class ShapesParser {
             }
         });
 
+        parseSiblingShapes(shapesGraph, shapesMap, sparqlConstraintComponents);
+
         // Implicit shapes.
         // Ones not declared with rdf:type sh:NodeShape or sh:PropertyShape
         // and not reachable from a target.
@@ -148,6 +152,37 @@ public class ShapesParser {
                                           rootShapes, declShapes, otherShapes,
                                           sparqlConstraintComponents, targetExtensions);
         return x;
+    }
+
+    private static void parseSiblingShapes(Graph shapesGraph, Map<Node, Shape> shapesMap,
+                                           ConstraintComponents sparqlConstraintComponents) {
+        Set<Node> initialShapes = Set.copyOf(shapesMap.keySet());
+        Set<Node> visited = new HashSet<>();
+        Path siblings = PathFactory.pathSeq(PathFactory.pathInverse(PathFactory.pathLink(SHACL.property)),
+                        PathFactory.pathSeq(PathFactory.pathLink(SHACL.property),
+                                            PathFactory.pathLink(SHACL.qualifiedValueShape)));
+        // Sibling dependencies may be reachable only through an untyped, untargeted parent.
+        while ( visited.size() < shapesMap.size() ) {
+            for ( Shape shape : List.copyOf(shapesMap.values()) ) {
+                if ( !visited.add(shape.getShapeNode()) )
+                    continue;
+                for ( Constraint constraint : shape.getConstraints() ) {
+                    if ( constraint instanceof QualifiedValueShape qualified && qualified.qDisjoint() ) {
+                        Set<Node> nodes = ShaclPaths.valueNodes(shapesGraph, shape.getShapeNode(), siblings);
+                        nodes.remove(qualified.getSub().getShapeNode());
+                        for ( Node node : nodes ) {
+                            if ( !shapesMap.containsKey(node) )
+                                parseShape(shapesMap, shapesGraph, node);
+                        }
+                    }
+                }
+            }
+        }
+        // These shapes were added after the normal constraint-component processing.
+        shapesMap.forEach((node, shape)->{
+            if ( !initialShapes.contains(node) )
+                shape.getConstraints().addAll(ConstraintComponents.processShape(shapesGraph, sparqlConstraintComponents, shape));
+        });
     }
 
     private static Map<Node, Shape> parseShapes(Graph shapesGraph, Targets targets, ConstraintComponents sparqlConstraintComponents, TargetExtensions targetExtensions) {
