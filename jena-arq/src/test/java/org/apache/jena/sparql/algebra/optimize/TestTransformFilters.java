@@ -560,6 +560,35 @@ public class TestTransformFilters
                "(union (bgp (triple ?a :p :o1)) (assign ((?a ?b)) (bgp (triple ?b :p ?b))))");
     }
 
+    @Test public void implicitJoin18() {
+        testOp(
+               "(filter (sameTerm ?x ?y) (union"
+               + " (table (vars ?x ?y) (row [?x :a] [?y :b]))"
+               + " (table (vars ?x) (row [?x :c]))))",
+               t_implicitJoin,
+               "(filter (sameTerm ?x ?y) (table (vars ?x ?y) (row [?x :a] [?y :b])))");
+    }
+
+    @Test public void implicitJoin19() {
+        testOp(
+               "(filter (sameTerm ?x ?y) (union"
+               + " (table (vars ?x) (row [?x :c]))"
+               + " (table (vars ?x ?y) (row [?x :a] [?y :a]) (row [?x :b]))))",
+               t_implicitJoin,
+               "(filter (sameTerm ?x ?y)"
+               + " (table (vars ?x ?y) (row [?x :a] [?y :a]) (row [?x :b])))");
+    }
+
+    @Test public void implicitJoin20() {
+        testOp(
+               "(filter (exprlist (sameTerm ?x ?y) (!= ?x :a)) (union"
+               + " (table (vars ?x ?y) (row [?x :a] [?y :a]))"
+               + " (table (vars ?x) (row [?x :c]))))",
+               t_implicitJoin,
+               "(filter (exprlist (sameTerm ?x ?y) (!= ?x :a))"
+               + " (table (vars ?x ?y) (row [?x :a] [?y :a])))");
+    }
+
     @Test public void implicitLeftJoin01() {
         // Possible to optimize some cases where it's an implicit left join
 

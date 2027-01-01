@@ -153,9 +153,13 @@ public class TransformFilterImplicitJoin extends TransformCopy {
         	// This will attempt to eliminate the sides that are always false
         	op = processSpecialCaseUnion(subOp, joins);
 
-        	// In the case where both sides were invalid we'll have a table empty
-        	// operator at this point and can return immediately
-        	if (op instanceof OpTable) return op;
+            // Only an empty table can bypass the original filters.
+            if (op instanceof OpTable) {
+                OpTable opTable = (OpTable) op;
+                if (opTable.getTable().isEmpty())
+                    return op;
+                return OpFilter.filterBy(exprs, op);
+            }
         }
 
         // ---- Transform
