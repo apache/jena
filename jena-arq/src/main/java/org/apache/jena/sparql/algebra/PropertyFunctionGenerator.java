@@ -39,7 +39,7 @@ import org.apache.jena.sparql.pfunction.PropFuncArg ;
 import org.apache.jena.sparql.pfunction.PropertyFunctionRegistry ;
 import org.apache.jena.sparql.util.Context ;
 import org.apache.jena.sparql.util.graph.GNode ;
-import org.apache.jena.sparql.util.graph.GraphList ;
+import org.apache.jena.system.GList ;
 
 public class PropertyFunctionGenerator
 {
@@ -218,15 +218,15 @@ public class PropertyFunctionGenerator
         List<Node> sList = null ;
         List<Node> oList = null ;
         
-        if ( GraphList.isListNode(sGNode) )
+        if ( GList.isListNode(sGNode) )
         {
-            sList = GraphList.members(sGNode) ;
-            GraphList.allTriples(sGNode, listTriples) ;
+            sList = GList.members(sGNode) ;
+            GList.allTriples(sGNode, listTriples) ;
         }
-        if ( GraphList.isListNode(oGNode) )
+        if ( GList.isListNode(oGNode) )
         {
-            oList = GraphList.members(oGNode) ;
-            GraphList.allTriples(oGNode, listTriples) ;
+            oList = GList.members(oGNode) ;
+            GList.allTriples(oGNode, listTriples) ;
         }
         
         PropFuncArg subjArgs = new PropFuncArg(sList, pfTriple.getSubject()) ;

@@ -21,9 +21,12 @@
 
 package org.apache.jena.sparql.pfunction.library;
 
+import java.util.Iterator;
 import java.util.List;
 
+import org.apache.jena.atlas.iterator.Iter;
 import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
 import org.apache.jena.query.QueryBuildException;
 import org.apache.jena.query.QueryExecException;
 import org.apache.jena.sparql.core.Var;
@@ -34,7 +37,7 @@ import org.apache.jena.sparql.engine.iterator.QueryIterExtendByVar;
 import org.apache.jena.sparql.engine.iterator.QueryIterYieldN;
 import org.apache.jena.sparql.pfunction.PropFuncArg;
 import org.apache.jena.sparql.util.graph.GNode;
-import org.apache.jena.sparql.util.graph.GraphList;
+import org.apache.jena.system.GList;
 
 /** List membership : property function implementation of list:member. */
 public class listMember extends ListBase1 {
@@ -68,17 +71,21 @@ public class listMember extends ListBase1 {
     protected QueryIterator execObjectBound(Binding binding, Var listVar, Node predicate, Node object, ExecutionContext execCxt) {
         // Given a concrete node, find lists it's in
         GNode gnode = new GNode(execCxt.getActiveGraph(), object);
-        List<Node> lists = GraphList.listFromMember(gnode);
+        List<Node> lists = GList.listFromMember(gnode);
         return new QueryIterExtendByVar(binding, listVar, lists.iterator(), execCxt);
     }
 
     private QueryIterator members(Binding binding, Node listNode, Var itemVar, ExecutionContext execCxt) {
-        List<Node> members = GraphList.members(new GNode(execCxt.getActiveGraph(), listNode));
-        return new QueryIterExtendByVar(binding, itemVar, members.iterator(), execCxt);
+        Iterator<Triple> triples = GList.listMember(
+                new GNode(execCxt.getActiveGraph(), listNode), listNode, Node.ANY);
+        Iterator<Node> members = Iter.map(triples, Triple::getObject);
+        return new QueryIterExtendByVar(binding, itemVar, members, execCxt);
     }
 
     private QueryIterator verify(Binding binding, Node listNode, Node member, ExecutionContext execCxt) {
-        int count = GraphList.occurs(new GNode(execCxt.getActiveGraph(), listNode), member);
+        List<Node> listMembers = GList.listMembersForPropertyFunction(
+                new GNode(execCxt.getActiveGraph(), listNode));
+        int count = (int)listMembers.stream().filter(member::equals).count();
         return new QueryIterYieldN(count, binding);
     }
 }

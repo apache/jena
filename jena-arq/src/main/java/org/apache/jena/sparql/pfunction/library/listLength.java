@@ -31,7 +31,7 @@ import org.apache.jena.sparql.engine.binding.Binding;
 import org.apache.jena.sparql.util.IterLib;
 import org.apache.jena.sparql.util.NodeFactoryExtra;
 import org.apache.jena.sparql.util.graph.GNode;
-import org.apache.jena.sparql.util.graph.GraphList;
+import org.apache.jena.system.GList;
 
 /** List length : property function to get the length of a list. */
 public class listLength extends ListBase1 {
@@ -51,7 +51,7 @@ public class listLength extends ListBase1 {
     }
 
     private QueryIterator length(Binding binding, Graph graph, Node listNode, Var varLength, ExecutionContext execCxt) {
-        int x = GraphList.length(new GNode(graph, listNode));
+        int x = GList.listLength(new GNode(graph, listNode));
         if ( x < 0 )
             return IterLib.noResults(execCxt);
         Node n = NodeFactoryExtra.intToNode(x);
@@ -59,7 +59,7 @@ public class listLength extends ListBase1 {
     }
 
     private QueryIterator verify(Binding binding, Graph graph, Node listNode, Node length, ExecutionContext execCxt) {
-        int x = GraphList.length(new GNode(graph, listNode));
+        int x = GList.listLength(new GNode(graph, listNode));
         int len = NodeFactoryExtra.nodeToInt(length);
 
         if ( x == len )

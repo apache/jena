@@ -36,7 +36,7 @@ import org.apache.jena.sparql.engine.iterator.QueryIterConcat ;
 import org.apache.jena.sparql.pfunction.PropFuncArg ;
 import org.apache.jena.sparql.pfunction.PropFuncArgType ;
 import org.apache.jena.sparql.pfunction.PropertyFunctionEval ;
-import org.apache.jena.sparql.util.graph.GraphList ;
+import org.apache.jena.system.GList ;
 
 /** Base class for list related operations */ 
 public abstract class ListBase extends PropertyFunctionEval
@@ -80,13 +80,13 @@ public abstract class ListBase extends PropertyFunctionEval
         if ( Var.isVar(obj))
         {
             Graph graph = execCxt.getActiveGraph() ;
-            Set<Node> x = GraphList.findAllLists(graph) ;
+            Set<Node> x = GList.findAllLists(graph) ;
             return allLists(binding, x, listVar, obj, argObject, execCxt) ;
         }
         
 //         {
 //            // Gulp.  Subject unbound.  Object unbound. BFI: Find all lists; work hard.
-//            Set<Node> x = GraphList.findAllLists(graph) ;
+//            Set<Node> x = GList.findAllLists(graph) ;
 //            QueryIterConcat qIter = new QueryIterConcat(execCxt) ;
 //            for ( Node n : x )
 //            {

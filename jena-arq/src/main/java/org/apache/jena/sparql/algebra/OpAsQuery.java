@@ -49,7 +49,7 @@ import org.apache.jena.sparql.syntax.syntaxtransform.ElementTransform;
 import org.apache.jena.sparql.syntax.syntaxtransform.ElementTransformCleanGroupsOfOne;
 import org.apache.jena.sparql.syntax.syntaxtransform.ElementTransformer;
 import org.apache.jena.sparql.syntax.syntaxtransform.ExprTransformApplyElementTransform;
-import org.apache.jena.sparql.util.graph.GraphList;
+import org.apache.jena.system.GList;
 import org.apache.jena.vocabulary.RDF;
 
 /**
@@ -519,7 +519,7 @@ public class OpAsQuery {
             if ( list.size() == 0 )
                 return RDF.Nodes.nil;
             BasicPattern bgp = new BasicPattern();
-            Node head = GraphList.listToTriples(list, bgp);
+            Node head = GList.listToTriples(list, bgp);
             currentGroup().addElement(process(bgp));
             return head;
         }

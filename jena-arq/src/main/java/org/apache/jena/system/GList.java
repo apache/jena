@@ -25,13 +25,17 @@ import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
+import org.apache.jena.atlas.iterator.Iter;
+import org.apache.jena.atlas.iterator.IteratorConcat;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
+import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.graph.Triple;
+import org.apache.jena.sparql.core.BasicPattern;
 import org.apache.jena.sparql.util.graph.GNode;
 import org.apache.jena.sparql.util.graph.GraphList;
 import org.apache.jena.sys.JenaSystem;
-import org.apache.jena.util.iterator.ExtendedIterator;
+import org.apache.jena.util.iterator.NiceIterator;
 import org.apache.jena.vocabulary.RDF;
 
 /**
@@ -74,18 +78,6 @@ public class GList {
     private static final Function<String, RuntimeException> stdExceptionMaker = RDFDataException::new;
 
     // forEach (unchecked).
-
-//    occurs(GNode, Node)
-//    contains(GNode, Node)
-//    get(GNode, int)
-//    index(GNode, Node)
-//    indexes(GNode, Node)
-//    triples(GNode, Collection<Triple>)
-//    allTriples(GNode)
-//    allTriples(GNode, Collection<Triple>)
-//    findAllLists(Graph)
-//    listToTriples(List<Node>, BasicPattern)
-
 
     /**
      * Check for a valid list; throw a {@link RDFDataException} if the list is bad in some way.
@@ -228,19 +220,15 @@ public class GList {
     public static long listLength(Graph graph, Node list) {
         Objects.requireNonNull(graph);
         Objects.requireNonNull(list);
-        if ( list.equals(NIL) )
-            return 0;
-        // No cycle checking.
-        long countElts = 0;
-        Node cell = list;
-        while(!listEnd(graph, cell) ) {
-            // Check integrity.
-            G.hasOneSP(graph, cell, CDR);
-            Node next = G.getOneSP(graph, cell, CDR);
-            cell = next;
-            countElts++;
-        }
-        return countElts;
+        return forEachMember(graph, list, false, null, stdExceptionMaker);
+    }
+
+    /** Return the length of a well-formed list represented by a GNode, or -1 if it is not a list. */
+    public static int listLength(GNode gnode) {
+        Objects.requireNonNull(gnode);
+        if ( !isListNode(gnode) )
+            return -1;
+        return (int)forEachMember(gnode, false, null, null);
     }
 
     // --------
@@ -270,15 +258,10 @@ public class GList {
         Objects.requireNonNull(graph);
         Objects.requireNonNull(list);
         Objects.requireNonNull(item);
-        Node cell = list;
-        int index = 0;
-        while( !listEnd(graph, cell) ) {
-            Node elt = G.getOneSP(graph, cell, CAR);
-            Node next = G.getOneSP(graph, cell, CDR);
-            cell = next;
-            if ( item.sameTermAs(elt) )
-                return index;
-            index++;
+        List<Node> elements = members(graph, list);
+        for ( int i = 0; i < elements.size(); i++ ) {
+            if ( item.sameTermAs(elements.get(i)) )
+                return i;
         }
         return -1;
     }
@@ -305,16 +288,56 @@ public class GList {
         Objects.requireNonNull(list);
         if ( index < 0 )
             return null;
-        Node cell = list;
-        Node elt = null ;
-        for ( int i = 0 ; i <= index ; i++ ) {
-            if ( listEnd(graph, cell) )
-                return null;
-            elt = G.getOneSP(graph, cell, CAR);
-            Node next = G.getOneSP(graph, cell, CDR);
-            cell = next;
+        List<Node> elements = members(graph, list);
+        return index < elements.size() ? elements.get(index) : null;
+    }
+
+    /** Return the member at an index, or null if the node is not a list or the index is out of range. */
+    public static Node get(GNode gnode, int index) {
+        Objects.requireNonNull(gnode);
+        if ( index < 0 || !isListNode(gnode) )
+            return null;
+        List<Node> elements = members(gnode);
+        return index < elements.size() ? elements.get(index) : null;
+    }
+
+    /** Return the first index of an item, or -1 if the node is not a list or the item is absent. */
+    public static int indexOf(GNode gnode, Node item) {
+        Objects.requireNonNull(gnode);
+        Objects.requireNonNull(item);
+        if ( !isListNode(gnode) )
+            return -1;
+        List<Node> elements = members(gnode);
+        for ( int i = 0; i < elements.size(); i++ ) {
+            if ( item.sameTermAs(elements.get(i)) )
+                return i;
         }
-        return elt;
+        return -1;
+    }
+
+    /** Return whether an item occurs in a list represented by a GNode. */
+    public static boolean contains(GNode gnode, Node item) {
+        return indexOf(gnode, item) >= 0;
+    }
+
+    /** Return every index of an item in a list represented by a GNode. */
+    public static List<Integer> indexes(GNode gnode, Node item) {
+        Objects.requireNonNull(gnode);
+        Objects.requireNonNull(item);
+        if ( !isListNode(gnode) )
+            return List.of();
+        List<Node> elements = members(gnode);
+        List<Integer> indexes = new ArrayList<>();
+        for ( int i = 0; i < elements.size(); i++ ) {
+            if ( item.sameTermAs(elements.get(i)) )
+                indexes.add(i);
+        }
+        return indexes;
+    }
+
+    /** Return the number of times an item occurs in a list represented by a GNode. */
+    public static int occurs(GNode gnode, Node item) {
+        return indexes(gnode, item).size();
     }
 
     public static boolean isListNode(Graph graph, Node node) {
@@ -322,6 +345,234 @@ public class GList {
             return true;
         // Well-formedness check.
         return isCons(graph, node);
+    }
+
+    /** Check whether a GNode is an RDF list node. */
+    public static boolean isListNode(GNode gnode) {
+        Objects.requireNonNull(gnode);
+        return gnode.node.equals(NIL) || isCons(gnode);
+    }
+
+    /** Return the members of a well-formed RDF list represented by a GNode. */
+    public static List<Node> members(GNode gnode) {
+        Objects.requireNonNull(gnode);
+        if ( gnode.node.equals(NIL) )
+            return List.of();
+        List<Node> acc = new ArrayList<>();
+        forEachMember(gnode, false, acc::add, stdExceptionMaker);
+        return acc;
+    }
+
+    /** Accumulate the members of a well-formed RDF list represented by a GNode. */
+    public static void members(GNode gnode, Collection<Node> acc) {
+        Objects.requireNonNull(gnode);
+        Objects.requireNonNull(acc);
+        if ( !gnode.node.equals(NIL) )
+            forEachMember(gnode, false, acc::add, stdExceptionMaker);
+    }
+
+    /** Return the triples that form a well-formed RDF list represented by a GNode. */
+    public static List<Triple> allTriples(GNode gnode) {
+        List<Triple> acc = new ArrayList<>();
+        allTriples(gnode, acc);
+        return acc;
+    }
+
+    /** Return the triples that form a well-formed RDF list. */
+    public static List<Triple> allTriples(Graph graph, Node list) {
+        return allTriples(new GNode(graph, list));
+    }
+
+    /** Accumulate the triples that form a well-formed RDF list. */
+    public static void allTriples(Graph graph, Node list, Collection<Triple> acc) {
+        allTriples(new GNode(graph, list), acc);
+    }
+
+    /** Accumulate the triples that form a well-formed RDF list represented by a GNode. */
+    public static void allTriples(GNode gnode, Collection<Triple> acc) {
+        Objects.requireNonNull(gnode);
+        Objects.requireNonNull(acc);
+        members(gnode); // Validate shape and cycles before walking the cells.
+        Node cell = gnode.node;
+        while ( !listEnd(cell) ) {
+            Triple first = getTriple(gnode, cell, CAR);
+            Triple rest = getTriple(gnode, cell, CDR);
+            acc.add(first);
+            acc.add(rest);
+            cell = rest.getObject();
+        }
+    }
+
+    /** Return the index of every occurrence of {@code item} in a well-formed list. */
+    public static List<Integer> indexes(Graph graph, Node list, Node item) {
+        Objects.requireNonNull(item);
+        List<Integer> indexes = new ArrayList<>();
+        List<Node> elements = members(graph, list);
+        for ( int i = 0; i < elements.size(); i++ ) {
+            if ( item.sameTermAs(elements.get(i)) )
+                indexes.add(i);
+        }
+        return indexes;
+    }
+
+    /** Return the number of occurrences of {@code item} in a well-formed list. */
+    public static int occurs(Graph graph, Node list, Node item) {
+        return indexes(graph, list, item).size();
+    }
+
+    /** Find all candidate list heads in a graph. */
+    public static Set<Node> findAllLists(Graph graph) {
+        Objects.requireNonNull(graph);
+        return findAllLists(new GNode(graph, Node.ANY));
+    }
+
+    /** Find all candidate list heads in a graph or a findable collection of triples. */
+    public static Set<Node> findAllLists(GNode gnode) {
+        Objects.requireNonNull(gnode);
+        Set<Node> acc = new HashSet<>();
+        Iterator<Triple> iter = gnode.findable.find(Node.ANY, CDR, Node.ANY);
+        try {
+            while ( iter.hasNext() ) {
+                Node node = iter.next().getSubject();
+                if ( !gnode.findable.contains(Node.ANY, CDR, node) )
+                    acc.add(node);
+            }
+        } finally {
+            NiceIterator.close(iter);
+        }
+
+        iter = gnode.findable.find(Node.ANY, Node.ANY, NIL);
+        try {
+            while ( iter.hasNext() ) {
+                Triple triple = iter.next();
+                if ( !triple.getPredicate().equals(CDR) ) {
+                    acc.add(NIL);
+                    break;
+                }
+            }
+        } finally {
+            NiceIterator.close(iter);
+        }
+        if ( gnode.findable.contains(NIL, Node.ANY, Node.ANY) )
+            acc.add(NIL);
+        return acc;
+    }
+
+    /** Find the list heads containing a given member. */
+    public static List<Node> listFromMember(Graph graph, Node member) {
+        Objects.requireNonNull(graph);
+        return listFromMember(new GNode(graph, member), member);
+    }
+
+    /** Find list heads containing the node stored in {@code gnode}. */
+    public static List<Node> listFromMember(GNode gnode) {
+        Objects.requireNonNull(gnode);
+        return listFromMember(gnode, gnode.node);
+    }
+
+    /** Find list heads containing a member in a graph or findable collection of triples. */
+    public static List<Node> listFromMember(GNode gnode, Node member) {
+        Objects.requireNonNull(gnode);
+        Objects.requireNonNull(member);
+        Set<Node> heads = new LinkedHashSet<>();
+        Iterator<Triple> iter = gnode.findable.find(Node.ANY, CAR, member);
+        try {
+            while ( iter.hasNext() ) {
+                Node cell = iter.next().getSubject();
+                Set<Node> visited = new HashSet<>();
+                while ( cell != null && !cell.equals(NIL) ) {
+                    if ( !visited.add(cell) )
+                        throw new RDFDataException("Cyclic list: " + cell);
+                    Node previous = null;
+                    Iterator<Triple> reverse = gnode.findable.find(Node.ANY, CDR, cell);
+                    try {
+                        if ( reverse.hasNext() )
+                            previous = reverse.next().getSubject();
+                    } finally {
+                        NiceIterator.close(reverse);
+                    }
+                    if ( previous == null ) {
+                        heads.add(cell);
+                        break;
+                    }
+                    cell = previous;
+                }
+            }
+        } finally {
+            NiceIterator.close(iter);
+        }
+        return new ArrayList<>(heads);
+    }
+
+    /** Calculate {@code ?s list:member ?o} as if it were a graph find. */
+    public static Iterator<Triple> listMember(Graph graph, Node subject, Node object) {
+        Objects.requireNonNull(graph);
+        return listMember(new GNode(graph, subject), subject, object);
+    }
+
+    /** Calculate {@code ?s list:member ?o} over a graph or findable collection of triples. */
+    public static Iterator<Triple> listMember(GNode gnode, Node subject, Node object) {
+        Objects.requireNonNull(gnode);
+        if ( isAny(subject) ) {
+            IteratorConcat<Triple> results = new IteratorConcat<>();
+            for ( Node list : findAllLists(gnode) )
+                results.add(listMember(gnode, list, object));
+            return results;
+        }
+        GNode subjectNode = new GNode(gnode, subject);
+        // Property-function argument lists produced by listToTriples have the
+        // legacy empty head cell used by GraphList. Keep supporting that form
+        // here without weakening the RDF-list validation APIs.
+        if ( !isListNode(subjectNode) && !gnode.findable.contains(subject, CDR, Node.ANY) )
+            return Iter.nullIterator();
+        List<Node> listMembers = listMembersForPropertyFunction(subjectNode);
+        if ( !isAny(object) ) {
+            return listMembers.contains(object)
+                    ? Iter.singletonIterator(Triple.create(subject, org.apache.jena.sparql.vocabulary.ListPFunction.nListMember, object))
+                    : Iter.nullIterator();
+        }
+        return Iter.map(listMembers.iterator(), member ->
+                Triple.create(subject, org.apache.jena.sparql.vocabulary.ListPFunction.nListMember, member));
+    }
+
+    /** Return members using the legacy property-function list encoding. */
+    public static List<Node> listMembersForPropertyFunction(GNode gnode) {
+        Objects.requireNonNull(gnode);
+        List<Node> acc = new ArrayList<>();
+        Set<Node> visited = new HashSet<>();
+        Node cell = gnode.node;
+        while ( !listEnd(cell) ) {
+            if ( !visited.add(cell) )
+                throw new RDFDataException("Cyclic list: " + cell);
+            Triple first = getTriple(gnode, cell, CAR);
+            Triple rest = getTriple(gnode, cell, CDR);
+            if ( first != null )
+                acc.add(first.getObject());
+            if ( rest == null )
+                break;
+            cell = rest.getObject();
+        }
+        return acc;
+    }
+
+    /** Convert list elements to triples in a basic graph pattern and return the head. */
+    public static Node listToTriples(List<Node> list, BasicPattern bgp) {
+        Objects.requireNonNull(list);
+        Objects.requireNonNull(bgp);
+        if ( list.isEmpty() )
+            return NIL;
+        Node head = NodeFactory.createBlankNode();
+        Node cell = head;
+        for ( Node element : list ) {
+            Node consCell = NodeFactory.createBlankNode();
+            bgp.add(Triple.create(cell, CDR, consCell));
+            bgp.add(Triple.create(consCell, CAR, element));
+            cell = consCell;
+        }
+        // Keep the empty head cell used by property-function argument lists.
+        // This is the established GraphList encoding and is not a plain RDF collection.
+        bgp.add(Triple.create(cell, CDR, NIL));
+        return head;
     }
 
     /**
@@ -333,10 +584,17 @@ public class GList {
                                       boolean closedCells,
                                       Consumer<Node> elementAction,
                                       Function<String, RuntimeException> exceptionMaker) {
-        Node cell = node;
+        return forEachMember(new GNode(graph, node), closedCells, elementAction, exceptionMaker);
+    }
+
+    private static long forEachMember(GNode gnode,
+                                      boolean closedCells,
+                                      Consumer<Node> elementAction,
+                                      Function<String, RuntimeException> exceptionMaker) {
+        Node cell = gnode.node;
         Set<Node> visited = new HashSet<>();
         long numListElements = 0 ;
-        while (!listEnd(graph, cell)) {
+        while (!listEnd(cell)) {
             if ( visited.contains(cell) ) {
                 badListEx("Cyclic list", cell, exceptionMaker);
                 return -1;
@@ -345,7 +603,7 @@ public class GList {
             // rdf:first elt;  rdf:rest next;
             Node elt = null;
             Node next = null;
-            ExtendedIterator<Triple> iterSP = G.find(graph, cell, null, null);
+            Iterator<Triple> iterSP = gnode.findable.find(cell, Node.ANY, Node.ANY);
             try {
                 while(iterSP.hasNext()) {
                     Triple t = iterSP.next();
@@ -379,11 +637,11 @@ public class GList {
                 }
 
                 if ( elt == null ) {
-                    badListEx("List contains an element with no rdf:first", node, exceptionMaker);
+                    badListEx("List contains an element with no rdf:first", gnode.node, exceptionMaker);
                     return -1;
                 }
                 if ( next == null ) {
-                    badListEx("List contains an element with no rdf:next", node, exceptionMaker);
+                    badListEx("List contains an element with no rdf:next", gnode.node, exceptionMaker);
                     return -1;
                 }
                 // Valid list element
@@ -391,7 +649,7 @@ public class GList {
                 if ( elementAction != null )
                     elementAction.accept(elt);
                 cell = next;
-            } finally { iterSP.close(); }
+            } finally { NiceIterator.close(iterSP); }
         }
         return numListElements;
     }
@@ -484,8 +742,30 @@ public class GList {
         return G.hasOneSP(graph, node, CDR) && G.hasOneSP(graph, node, CAR);
     }
 
-    private static boolean listEnd(Graph graph, Node node) {
+    private static boolean isCons(GNode gnode) {
+        return gnode.findable.count(gnode.node, CDR, Node.ANY) == 1
+                && gnode.findable.count(gnode.node, CAR, Node.ANY) == 1;
+    }
+
+    private static Triple getTriple(GNode gnode, Node subject, Node predicate) {
+        Iterator<Triple> iter = gnode.findable.find(subject, predicate, Node.ANY);
+        try {
+            return iter.hasNext() ? iter.next() : null;
+        } finally {
+            NiceIterator.close(iter);
+        }
+    }
+
+    private static boolean isAny(Node node) {
+        return node == null || Node.ANY.equals(node);
+    }
+
+    private static boolean listEnd(Node node) {
         return node == null || node.equals(NIL);
+    }
+
+    private static boolean listEnd(Graph graph, Node node) {
+        return listEnd(node);
     }
 
     /** Check for a valid list; return true if the list is well-formed else return false
