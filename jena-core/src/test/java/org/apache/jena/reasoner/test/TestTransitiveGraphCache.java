@@ -557,4 +557,100 @@ public class TestTransitiveGraphCache {
         assertTrue(cache.contains(new TriplePattern(a, closedP, d)), "Test eq");
     }
 
+    /**
+     * GH-2616: Removing a reflexive relation whose subject and object are distinct
+     * Node instances must not leave a pending delete or insert phantom nodes.
+     */
+    @Test
+    public void testRemoveReflexiveDistinctNodes() {
+        TransitiveGraphCache cache = new TransitiveGraphCache(directP, closedP);
+        Node x1 = NodeFactory.createURI(NS + "x");
+        Node x2 = NodeFactory.createURI(NS + "x");
+        assertNotSame(x1, x2);
+        assertEquals(x1, x2);
+
+        cache.addRelation(Triple.create(x1, closedP, x2));
+        cache.removeRelation(Triple.create(x1, closedP, x2));
+        assertFalse(cache.isSubject(x1));
+        TestUtil.assertIteratorValues(
+            cache.find(new TriplePattern(null, closedP, null)),
+            new Object[] {});
+
+        // Also test reflexive remove followed by clear and find (triggers processDeletes if queued)
+        cache.addRelation(Triple.create(x1, closedP, x2));
+        cache.removeRelation(Triple.create(x1, closedP, x2));
+        cache.clear();
+        TestUtil.assertIteratorValues(
+            cache.find(new TriplePattern(null, closedP, null)),
+            new Object[] {});
+    }
+
+    /**
+     * Removing a relation not present in the cache must not add phantom nodes.
+     */
+    @Test
+    public void testRemoveNonExistentRelation() {
+        TransitiveGraphCache cache = new TransitiveGraphCache(directP, closedP);
+        cache.removeRelation(Triple.create(a, closedP, b));
+        assertFalse(cache.isSubject(a));
+        assertFalse(cache.isSubject(b));
+        TestUtil.assertIteratorValues(
+            cache.find(new TriplePattern(null, closedP, null)),
+            new Object[] {});
+    }
+
+    /**
+     * GH-2616: Clearing the cache must also clear pending deletes and original triples
+     * so a subsequent find does not fail with NPE or resurrect cleared triples.
+     */
+    @Test
+    public void testClearDiscardsPendingDeletesAndOriginalTriples() {
+        TransitiveGraphCache cache = new TransitiveGraphCache(directP, closedP);
+        cache.addRelation(Triple.create(a, closedP, b));
+        cache.addRelation(Triple.create(b, closedP, c));
+        // Queue a pending delete without triggering processDeletes()
+        cache.removeRelation(Triple.create(a, closedP, b));
+        cache.clear();
+
+        cache.addRelation(Triple.create(d, closedP, e));
+        TestUtil.assertIteratorValues(
+            cache.find(new TriplePattern(null, closedP, null)),
+            new Object[] {
+                Triple.create(d, closedP, d),
+                Triple.create(d, closedP, e),
+                Triple.create(e, closedP, e)
+            });
+
+        // Removing d->e must not resurrect cleared triples from originalTriples
+        cache.removeRelation(Triple.create(d, closedP, e));
+        TestUtil.assertIteratorValues(
+            cache.find(new TriplePattern(null, closedP, null)),
+            new Object[] {
+                Triple.create(d, closedP, d),
+                Triple.create(e, closedP, e)
+            });
+    }
+
+    /**
+     * Removing an indirect/redundant original triple must also remove it from
+     * originalTriples so it is not resurrected when a direct link is later removed.
+     */
+    @Test
+    public void testRemoveIndirectOriginalTripleNotResurrected() {
+        TransitiveGraphCache cache = new TransitiveGraphCache(directP, closedP);
+        cache.addRelation(Triple.create(a, closedP, b));
+        cache.addRelation(Triple.create(b, closedP, c));
+        cache.addRelation(Triple.create(a, closedP, c));
+
+        cache.removeRelation(Triple.create(a, closedP, c));
+        cache.removeRelation(Triple.create(b, closedP, c));
+
+        TestUtil.assertIteratorValues(
+            cache.find(new TriplePattern(a, closedP, null)),
+            new Object[] {
+                Triple.create(a, closedP, a),
+                Triple.create(a, closedP, b)
+            });
+    }
+
 }

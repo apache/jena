@@ -521,4 +521,53 @@ public class TestReasoners {
             });
 
     }
+
+    /**
+     * GH-2616: Deleting a reflexive rdfs:subPropertyOf triple (with distinct Node
+     * instances) followed by a meta-level rdfs:subPropertyOf deletion must not
+     * throw NPE in TransitiveGraphCache.processDeletes.
+     */
+    @Test
+    public void testRDFSRemoveReflexiveSubProperty_GH2616() {
+        Model base = ModelFactory.createDefaultModel();
+        base.add(RDFS.range, RDFS.subPropertyOf, RDFS.range);
+        base.add(RDFS.subPropertyOf, RDF.type, RDF.Property);
+
+        InfModel inf = ModelFactory.createRDFSModel(base);
+        inf.prepare();
+
+        // Distinct Node instances as produced by SPARQL DELETE / RDF parsers
+        Node range1 = NodeFactory.createURI(RDFS.range.getURI());
+        Node range2 = NodeFactory.createURI(RDFS.range.getURI());
+        Node sp1 = NodeFactory.createURI(RDFS.subPropertyOf.getURI());
+        Node sp2 = NodeFactory.createURI(RDFS.subPropertyOf.getURI());
+
+        inf.getGraph().delete(Triple.create(range1, RDFS.subPropertyOf.asNode(), range2));
+        inf.getGraph().delete(Triple.create(sp1, RDFS.subPropertyOf.asNode(), sp2));
+
+        assertFalse(base.contains(RDFS.range, RDFS.subPropertyOf, RDFS.range));
+    }
+
+    /**
+     * GH-2616: Deleting a non-reflexive rdfs:subPropertyOf triple followed immediately
+     * by a meta-level rdfs:subPropertyOf deletion triggers cache clear and rebuild
+     * while deletesPending is non-empty; this must not throw NPE.
+     */
+    @Test
+    public void testRDFSRemoveSubPropertyThenRebuild_GH2616() {
+        Model base = ModelFactory.createDefaultModel();
+        Property p = base.createProperty("urn:example:p");
+        Property q = base.createProperty("urn:example:q");
+        base.add(p, RDFS.subPropertyOf, q);
+        base.add(RDFS.subPropertyOf, RDF.type, RDF.Property);
+
+        InfModel inf = ModelFactory.createRDFSModel(base);
+        inf.prepare();
+
+        inf.getGraph().delete(Triple.create(p.asNode(), RDFS.subPropertyOf.asNode(), q.asNode()));
+        inf.getGraph().delete(Triple.create(
+            RDFS.subPropertyOf.asNode(), RDFS.subPropertyOf.asNode(), RDFS.subPropertyOf.asNode()));
+
+        assertFalse(inf.contains(p, RDFS.subPropertyOf, q));
+    }
 }
