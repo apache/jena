@@ -189,8 +189,10 @@ public class GraphView extends GraphBase implements NamedGraph, Sync
             super.remove(s, p, o);
             return;
         }
-
-        dsg.deleteAny(getGraphName(), s, p, o);
+        Node gn = graphNode(getGraphName());
+        if ( Quad.isUnionGraph(gn) )
+            throw new DeleteDeniedException("Can't update the union graph of a dataset");
+        dsg.deleteAny(gn, s, p, o);
         // We know no one is listening ...
         // getEventManager().notifyEvent(this, GraphEvents.remove(s, p, o) );
     }

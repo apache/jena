@@ -42,8 +42,8 @@ public class TextQueryFuncs {
 
     /** Create a string to put in a Lucene index for a graph node */
     public static String graphNodeToString(Node g) {
-        if ( g == null )
-            return null;
+        if ( g == null || Quad.isDefaultGraph(g) )
+            return Quad.defaultGraphNodeGenerated.getURI();
         if ( ! (g.isURI() || g.isBlank() ) )
             throw new TextIndexException("Found a graph label that is not a URI nor a blank node: "+g);
         return nodeToString(g);
