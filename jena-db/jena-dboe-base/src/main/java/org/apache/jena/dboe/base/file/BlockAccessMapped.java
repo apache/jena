@@ -31,6 +31,7 @@ import java.util.Arrays;
 
 import org.apache.jena.dboe.base.block.Block;
 import org.apache.jena.dboe.sys.SystemIndex;
+import org.apache.commons.lang3.SystemUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -225,17 +226,23 @@ public class BlockAccessMapped extends BlockAccessBase
 
     private synchronized void flushDirtySegments() {
 
+        boolean forced = false;
         // A linked list (with uniqueness) of dirty segments may be better.
         for ( int i = 0; i < segments.length ; i++ ) {
             if ( segments[i] != null && segmentDirty[i] ) {
                 // Can we "flush" them all at once?
                 segments[i].force();
+                forced = true;
                 segmentDirty[i] = false;
                 segmentDirtyCount--;
             }
         }
-        // This on its own does not force dirty segments to disk.
-        super.force();
+        // On Linux, MappedByteBuffer.force is msync(MS_SYNC), which syncs the mapped range of the file
+        // with fdatasync semantics: the data and the metadata needed to read it back, such as the file size.
+        // Elsewhere, or if no segment was forced, sync the file as well.
+        // Java does not guarantee that this on its own forces dirty segments to disk.
+        if ( ! forced || ! SystemUtils.IS_OS_LINUX )
+            super.force();
     }
 
     @Override

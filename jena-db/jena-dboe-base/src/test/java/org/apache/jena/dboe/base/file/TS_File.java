@@ -36,6 +36,7 @@ import org.junit.platform.suite.api.Suite;
     , TestBlockAccessDirect.class
     , TestBlockAccessMapped.class
     , TestBlockAccessMappedSegmentState.class
+    , TestBlockAccessMappedSync.class
 
     , TestBinaryDataMem.class
     , TestBinaryDataFileWriteBufferedMem.class
