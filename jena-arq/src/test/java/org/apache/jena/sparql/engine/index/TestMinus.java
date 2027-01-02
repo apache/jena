@@ -93,6 +93,16 @@ public class TestMinus {
         test(x3);
      }
 
+    @Test
+    public void minus_conflictingSharedValues() {
+        test("""
+            SELECT * WHERE {
+                VALUES (?s ?x ?y) { (1 UNDEF 0) (1 UNDEF 1) (0 UNDEF 1) }
+                MINUS { VALUES (?s ?x ?y) { (1 1 1) } }
+            }
+            """);
+    }
+
     private static DatasetGraph dsgzero = DatasetGraphZero.create();
 
     private void test(String queryStr) {

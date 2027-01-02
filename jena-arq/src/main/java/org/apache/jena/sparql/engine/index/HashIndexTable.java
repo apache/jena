@@ -203,25 +203,19 @@ public class HashIndexTable implements IndexTable {
     		return true ;
     	}
 
-        public boolean compatibleAndSharedDomain(Key mappedBindingR)
-        {
-        	Node[] nodesRight = mappedBindingR.getNodes() ;
-
-        	for ( int c = 0 ; c < nodes.length ; c++ )
-            {
-                Node nLeft  = nodes[c] ; 
-                Node nRight = nodesRight[c] ;
-                
-                if ( nLeft != null && nRight != null ) {
-                    // Shared domain - both left and right have a value. 
-            		// Compatible?
-            		if ( nLeft.equals(nRight) )
-                        return true ;
-                }
-
+        public boolean compatibleAndSharedDomain(Key mappedBindingR) {
+            Node[] nodesRight = mappedBindingR.getNodes();
+            boolean shared = false;
+            for ( int c = 0 ; c < nodes.length ; c++ ) {
+                Node nLeft = nodes[c];
+                Node nRight = nodesRight[c];
+                if ( nLeft == null || nRight == null )
+                    continue;
+                if ( !nLeft.equals(nRight) )
+                    return false;
+                shared = true;
             }
-        	// No compatible slot or didn't find shared domain.
-            return false ;
+            return shared;
         }
     }
 }
