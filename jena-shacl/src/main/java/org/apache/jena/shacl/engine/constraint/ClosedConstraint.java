@@ -91,15 +91,15 @@ public class ClosedConstraint implements Constraint {
 
     @Override
     public void validateNodeShape(ValidationContext vCxt, Graph data, Shape shape, Node focusNode) {
-        validate(vCxt, data, shape, focusNode);
+        validate(vCxt, data, shape, focusNode, null, focusNode);
     }
 
     @Override
     public void validatePropertyShape(ValidationContext vCxt, Graph data, Shape shape, Node focusNode, Path path, Set<Node> valueNodes) {
-        validate(vCxt, data, shape, focusNode);
+        valueNodes.forEach(valueNode->validate(vCxt, data, shape, focusNode, path, valueNode));
     }
 
-    private void validate(ValidationContext vCxt, Graph data, Shape shape, Node focusNode) {
+    private void validate(ValidationContext vCxt, Graph data, Shape shape, Node focusNode, Path propertyPath, Node valueNode) {
         if ( ! active )
             return;
 
@@ -112,26 +112,29 @@ public class ClosedConstraint implements Constraint {
         // and path other than a single predicate has a value that
         // is a bnode (usually).
 
-        Set<Node> actual = properties(data,  focusNode);
+        Set<Node> actual = properties(data, valueNode);
         boolean passed = true;
         for ( Node p : actual ) {
             if ( ! expected.contains(p) && ! ignoredProperties.contains(p) ) {
                 Path path = PathFactory.pathLink(p);
                 passed = false;
-                G.listSP(data, focusNode, p).forEach(o-> {
+                G.listSP(data, valueNode, p).forEach(o-> {
                     String msg = toString()+" Property = "+displayStr(p)+" : Object = "+displayStr(o);
                     vCxt.notifyValidationListener(() -> new ConstraintEvaluatedOnSinglePathNodeEvent(vCxt, shape, focusNode, this, path, o,false));
                     vCxt.reportEntry(msg, shape, focusNode, path, o, this);
                 });
             }
         }
-        if (passed) {
-            vCxt.notifyValidationListener(() ->  new ConstraintEvaluatedOnFocusNodeEvent(vCxt, shape, focusNode, this, true));
+        if ( passed ) {
+            if ( propertyPath == null )
+                vCxt.notifyValidationListener(() -> new ConstraintEvaluatedOnFocusNodeEvent(vCxt, shape, focusNode, this, true));
+            else
+                vCxt.notifyValidationListener(() -> new ConstraintEvaluatedOnSinglePathNodeEvent(vCxt, shape, focusNode, this, propertyPath, valueNode, true));
         }
     }
 
-    private Set<Node> properties(Graph data, Node focusNode) {
-        return G.find(data, focusNode, Node.ANY, Node.ANY)
+    private Set<Node> properties(Graph data, Node valueNode) {
+        return G.find(data, valueNode, Node.ANY, Node.ANY)
             .mapWith(Triple::getPredicate)
             .filterKeep(p->p.isURI())
             .toSet();
