@@ -452,5 +452,54 @@ public class TestTxn {
         long actualValue = counter.get();
         assertEquals(expectedValue, actualValue, () -> "Outside W");
     }
+
+    private static class TestException extends RuntimeException {}
+
+    /** The core utility methods {@link Txn#calc(Transactional, TxnType, java.util.function.Supplier) and {@link Txn#exec(Transactional, TxnType, Runnable)}
+     *  must not abort an externally managed transaction.
+     */
+    @Test
+    public void external_txn_abort_01() {
+        // Sanity check: No transaction expected at the start of the test.
+        assertFalse(counter.isInTransaction(), "isInTransaction");
+
+        try {
+            Txn.exec(counter, TxnType.READ_COMMITTED_PROMOTE, () -> {
+                TestException innerException = null;
+                try {
+                    // calculateRead must not abort a transaction which it does not own.
+                    Txn.calculateWrite(counter, () -> {
+                        assertEquals(0, counter.value(), () -> "In R, value()");
+                        assertEquals(0, counter.get(), () -> "In R, get()");
+
+                        // Increment the counter and then simulate failure.
+                        Txn.executeWrite(counter, counter::inc);
+                        throw new TestException();
+                    });
+                } catch (TestException innerEx) {
+                    innerException = innerEx;
+                }
+                assertNotNull(innerException);
+
+                // The transaction is still expected to be active.
+                assertTrue(counter.isInTransaction(), "isInTransaction");
+
+                // The transaction was neither committed (global state value = 0) nor aborted (pending value = 1)
+                assertEquals(0, counter.value(), () -> "In R, value()");
+                assertEquals(1, counter.get(), () -> "In R, get()");
+
+                // Deliberately fail the outer exception
+                throw innerException;
+            });
+        } catch (TestException outerEx) {
+            // Ignore
+        }
+
+        // The transaction is now expected to be rolled back and closed because it was owned by Txn.exec.
+        assertFalse(counter.isInTransaction(), "isInTransaction");
+
+        // The counter is expected hold its initial value.
+        assertEquals(0, counter.value(), () -> "In R, value()");
+    }
 }
 
