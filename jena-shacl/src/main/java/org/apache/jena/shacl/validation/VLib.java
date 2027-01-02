@@ -88,22 +88,17 @@ public class VLib {
     * processing is thus idempotent.
     */
     public static void validateShape(ValidationContext vCxt, Graph data, Shape shape, Node focusNode) {
+        if ( shape instanceof PropertyShape propertyShape ) {
+            validationPropertyShape(vCxt, data, propertyShape, focusNode);
+            return;
+        }
         if ( shape.deactivated() )
             return;
         vCxt.out().incIndent();
         if ( vCxt.isVerbose() )
             vCxt.out().println("S: "+shape);
         vCxt.notifyValidationListener(() -> new FocusNodeValidationStartedEvent(vCxt, shape, focusNode));
-        Path path;
-        Set<Node> vNodes;
-        if ( shape instanceof NodeShape ) {
-            path = null;
-            vNodes = null;
-        } else if ( shape instanceof PropertyShape propertyShape ) {
-            path = propertyShape.getPath();
-            vNodes = ShaclPaths.valueNodes(data, focusNode, propertyShape.getPath());
-            vCxt.notifyValidationListener(() -> new ValueNodesDeterminedForPropertyShapeEvent(vCxt, shape, focusNode, path, vNodes));
-        } else {
+        if ( ! ( shape instanceof NodeShape ) ) {
             if ( vCxt.isVerbose() )
                 vCxt.out().println("Z: "+shape);
             return;
@@ -114,7 +109,7 @@ public class VLib {
             vCxt.out().incIndent();
             if ( vCxt.isVerbose() )
                 vCxt.out().println("C: "+c);
-            evalConstraint(vCxt, data, shape, focusNode, path, vNodes, c);
+            evalConstraint(vCxt, data, shape, focusNode, null, null, c);
             vCxt.out().decIndent();
         }
 
@@ -133,9 +128,6 @@ public class VLib {
         }
     }
 
-    // This is nearly validationShape. The difference is passing in of vNodes
-    // evalConstraint (null for a NodeShape) and the loop on vNodes for
-    // getPropertyShapes(). Having extra verbose output helps.
     private static void validationPropertyShape(ValidationContext vCxt, Graph data, PropertyShape propertyShape, Node focusNode) {
         if ( propertyShape.deactivated() )
             return;
