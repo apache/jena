@@ -21,6 +21,21 @@
 
 package org.apache.jena.tdb2.store.tupletable;
 
+import static org.apache.jena.atlas.lib.tuple.TupleFactory.tuple;
+import static org.apache.jena.tdb2.store.tupletable.NData.n1;
+import static org.apache.jena.tdb2.store.tupletable.NData.n2;
+import static org.apache.jena.tdb2.store.tupletable.NData.n3;
+import static org.apache.jena.tdb2.store.tupletable.NData.n4;
+import static org.apache.jena.tdb2.store.tupletable.NData.n5;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.Iterator;
+
+import org.junit.jupiter.api.Test;
+
+import org.apache.jena.atlas.lib.tuple.Tuple;
 import org.apache.jena.atlas.lib.tuple.TupleMap;
 import org.apache.jena.dboe.base.file.FileSet;
 import org.apache.jena.dboe.base.record.RecordFactory;
@@ -28,19 +43,84 @@ import org.apache.jena.dboe.index.IndexParams;
 import org.apache.jena.dboe.index.RangeIndex;
 import org.apache.jena.tdb2.junit.BuildTestLib;
 import org.apache.jena.tdb2.params.StoreParams;
+import org.apache.jena.tdb2.store.NodeId;
 import org.apache.jena.tdb2.sys.SystemTDB;
 
 public class TestTupleIndexRecord extends AbstractTestTupleIndex
 {
-    static RecordFactory factory = new RecordFactory(3*SystemTDB.SizeOfNodeId, 0);
-
     @Override
     protected TupleIndexRecord create(String description)
     {
+        return create("SPO", description);
+    }
+
+    private static TupleIndexRecord create(String primary, String description)
+    {
+        int len = primary.length();
+        RecordFactory rf = new RecordFactory(len*SystemTDB.SizeOfNodeId, 0);
         IndexParams indexParams = StoreParams.getDftStoreParams();
-        RangeIndex rIdx = BuildTestLib.buildRangeIndex(FileSet.mem(), factory, indexParams);
-        TupleMap tmap = TupleMap.create("SPO", description);
-        TupleIndexRecord index = new TupleIndexRecord(3, tmap, description, factory, rIdx);
-        return index;
+        RangeIndex rIdx = BuildTestLib.buildRangeIndex(FileSet.mem(), rf, indexParams);
+        TupleMap tmap = TupleMap.create(primary, description);
+        return new TupleIndexRecord(len, tmap, description, rf, rIdx);
+    }
+
+    @Test public void findExactMatch_PSO()
+    {
+        TupleIndexRecord index = create("SPO", "PSO");
+        Tuple<NodeId> natural = tuple(n1, n2, n3);
+        index.add(natural);
+
+        Iterator<Tuple<NodeId>> hit = index.find(natural);
+        assertTrue(hit.hasNext());
+        assertEquals(natural, hit.next());
+        assertFalse(hit.hasNext());
+
+        assertFalse(index.find(tuple(n1, n2, n4)).hasNext());
+        assertFalse(index.find(tuple(n2, n1, n3)).hasNext());
+    }
+
+    @Test public void findExactMatch_POS()
+    {
+        TupleIndexRecord index = create("SPO", "POS");
+        Tuple<NodeId> natural = tuple(n1, n2, n3);
+        index.add(natural);
+
+        Iterator<Tuple<NodeId>> hit = index.find(natural);
+        assertTrue(hit.hasNext());
+        assertEquals(natural, hit.next());
+        assertFalse(hit.hasNext());
+
+        assertFalse(index.find(tuple(n1, n2, n4)).hasNext());
+        assertFalse(index.find(tuple(n2, n3, n1)).hasNext());
+    }
+
+    @Test public void findExactMatch_OSP()
+    {
+        TupleIndexRecord index = create("SPO", "OSP");
+        Tuple<NodeId> natural = tuple(n1, n2, n3);
+        index.add(natural);
+
+        Iterator<Tuple<NodeId>> hit = index.find(natural);
+        assertTrue(hit.hasNext());
+        assertEquals(natural, hit.next());
+        assertFalse(hit.hasNext());
+
+        assertFalse(index.find(tuple(n1, n2, n4)).hasNext());
+        assertFalse(index.find(tuple(n3, n1, n2)).hasNext());
+    }
+
+    @Test public void findExactMatch_GPOS()
+    {
+        TupleIndexRecord index = create("GSPO", "GPOS");
+        Tuple<NodeId> natural = tuple(n1, n2, n3, n4);
+        index.add(natural);
+
+        Iterator<Tuple<NodeId>> hit = index.find(natural);
+        assertTrue(hit.hasNext());
+        assertEquals(natural, hit.next());
+        assertFalse(hit.hasNext());
+
+        assertFalse(index.find(tuple(n1, n2, n3, n5)).hasNext());
+        assertFalse(index.find(tuple(n1, n3, n4, n2)).hasNext());
     }
 }
